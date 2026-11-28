@@ -601,7 +601,7 @@ function paintAlert() {
   const parts = [a.errors ? TP(a.errors, "{0} neuer Fehler", "{0} neue Fehler") : null, a.warnings ? TP(a.warnings, "{0} neue Warnung", "{0} neue Warnungen") : null].filter(Boolean);
   b.title = parts.length ? T("Logs – ") + parts.join(", ") : T("Logs");
 }
-setInterval(() => { if (S.view === "dash") checkAlerts(); }, 60000);
+setInterval(() => { if (S.view === "dash") { checkAlerts(); paintScanned(); } }, 60000);
 
 /* ------------------------------------------------------------ routing --- */
 async function boot() {
@@ -815,6 +815,7 @@ function dashboard(opts) {
         h("button", { class: "upb", title: T("Ordner wählen – oder Ordner und Dateien einfach ins Fenster ziehen"), "aria-label": T("Ordner wählen"), onclick: () => pickFiles(f => importFiles(f), true, true) }, icon("folder", 18))),
       h("button", { class: "btn tb uptouch", title: T("Poster-Dateien oder ZIPs wählen – p5assets ordnet sie automatisch den Titeln zu"), onclick: () => pickFiles(f => importFiles(f), true) }, icon("upload"), h("span", { class: "lbl" }, T("Poster hochladen"))),
       h("span", { class: "vsep" }),
+      h("span", { class: "scanago", id: "scanago" }),
       h("button", { class: "btn tb", id: "scanbtn", title: T("Plex, Sonarr/Radarr und die Assets-Ordner neu einlesen"), onclick: doScan }, icon("sync"), h("span", { class: "lbl" }, T("Scannen"))),
       h("button", { class: "btn tb icon", title: T("Papierkorb & Aufräumen: ersetzte Poster zurückholen (30 Tage) und verwaiste Ordner entfernen"), onclick: () => openCleanup() }, icon("trash", 20)),
       h("button", { class: "btn tb icon", title: T("Statistik"), onclick: statsPage }, icon("chart", 20)),
@@ -851,6 +852,7 @@ async function doScan() {
 function updateHero() {
   const hero = $("#hero"); if (!hero) return;
   const s = S.st.summary, c = cfg();
+  paintScanned();
   const sb = $("#scanbtn"); if (sb) { sb.disabled = s.running; sb.classList.toggle("spinning", !!s.running); sb.title = s.scanned_at ? T("Zuletzt gescannt\n") + new Date(s.scanned_at * 1000).toLocaleString(LOCALE) : ""; }
   // a slim line, only when there is something to say: scan running, an error, warnings
   const st = $("#status");
@@ -867,7 +869,17 @@ function updateHero() {
   renderChips();
 }
 /** "Last scanned" lives in the footer. */
+/** "vor 5 Min" next to the scan button; the tooltip has the exact time. */
+function agoText(ts) {
+  const m = Math.floor((Date.now() / 1000 - ts) / 60);
+  if (m < 1) return T("gerade eben");
+  if (m < 60) return T("vor {0} Min", m);
+  const hh = Math.floor(m / 60);
+  return hh < 48 ? T("vor {0} Std", hh) : TP(Math.floor(hh / 24), "vor {0} Tag", "vor {0} Tagen");
+}
 function paintScanned() {
+  const ago = $("#scanago"), st = S.st && S.st.summary;
+  if (ago) { ago.textContent = st && st.scanned_at ? agoText(st.scanned_at) : ""; ago.title = st && st.scanned_at ? new Date(st.scanned_at * 1000).toLocaleString(LOCALE) : ""; }
   const el = $("#fscan"), s = S.st && S.st.summary;
   if (el) el.textContent = s && s.scanned_at ? T("Zuletzt gescannt: {0}", new Date(s.scanned_at * 1000).toLocaleString(LOCALE)) : "";
 }

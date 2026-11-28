@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.6 – 2026-11-28
+
+**Changed**
+- “Last scanned” is visible again: next to the scan button in the header as “5 min ago” (tooltip: exact date and time, updates every minute; hidden on narrow screens), and still in the footer
 ## 0.10.5 – 2026-11-27
 
 **New**
