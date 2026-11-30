@@ -8,15 +8,15 @@ const BUILD_FONTS = [["montserrat", "Montserrat", 700], ["raleway", "Raleway", 7
   ["anton", "Anton", 400], ["cinzel", "Cinzel", 700], ["playfair-display", "Playfair Display", 700], ["lato", "Lato", 700]];
 const BUILD_FIT = { zoom: 1, x: 0.5, y: 0.5, fill: "auto", color: "#12161c" };
 let LOOK_DEFAULT = {};                                              // the preset the user made the default for new looks (empty = the built-in values)
-const BUILD_DEFAULT = { seasonOn: true, edgeCut: 0, font: "montserrat", upper: true, mode: "logo", trim: true, logoColorMode: "off", logoColor: "#ffffff", tint: "off", tintA: "#101a2e", tintB: "#ffd9a0", tintAmount: 1, blend: "off", blendAmount: 0.7, blendHeight: 0.35, titleScale: 0.7, titleY: 0.85, seasonScale: 0.9, gap: 0.02, seasonPos: "below", seasonY: 0.92, tracking: 0.22, titleColor: "#ffffff" };     // same on all posters; only the colour of the season line is per poster
+const BUILD_DEFAULT = { seasonOn: true, edgeCut: 0, font: "montserrat", upper: true, mode: "logo", trim: true, logoColorMode: "off", logoColor: "#ffffff", tint: "off", tintA: "#101a2e", tintB: "#ffd9a0", tintAmount: 1, blend: "off", blendAmount: 0.7, blendHeight: 0.35, titleScale: 0.7, titleY: 0.85, seasonScale: 0.9, gap: 0.02, seasonPos: "below", seasonNum: "words", seasonY: 0.92, tracking: 0.22, titleColor: "#ffffff" };     // same on all posters; only the colour of the season line is per poster
 
 /* ---------------------------------------------------------------- texts --- */
 const ONES = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen",
   "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
 const TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
 const numberWord = n => n < 20 ? ONES[n] : n < 100 ? TENS[Math.floor(n / 10)] + (n % 10 ? "-" + ONES[n % 10] : "") : String(n);
-/** The line under the title: "Season One" … "Season Twenty-One", "Specials" (always English, like the sets on ThePosterDB). */
-const seasonLine = n => n === 0 ? "Specials" : "Season " + numberWord(n);
+/** The line under the title: "Season One" … "Season Twenty-One" or with digits "Season 01" … "Season 21" (style "digits"), "Specials" (always English, like the sets on ThePosterDB). */
+const seasonLine = (n, style = "words") => n === 0 ? "Specials" : "Season " + (style === "digits" ? String(n).padStart(2, "0") : numberWord(n));
 
 /* ------------------------------------------------------------ resources --- */
 const fontReady = {};
@@ -501,6 +501,16 @@ function makeBuilder(opts) {
   const blendBtn = (v, label) => h("button", { class: "seg", type: "button", onclick: () => { setTitle("blend", v); syncControls(); repaintTitle(); syncCustom(); } }, label);
   const blendOff = blendBtn("off", T("Aus")), blendDark = blendBtn("dark", T("Dunkel")), blendLight = blendBtn("light", T("Hell"));
   const setPos = v => { G.seasonPos = v; syncControls(); paintAll(); };
+  const setNum = v => { G.seasonNum = v; syncControls(); paintAll(); };
+  const numWords = h("button", { class: "seg", type: "button", onclick: () => setNum("words") }, T("Ausgeschrieben")), numDigits = h("button", { class: "seg", type: "button", onclick: () => setNum("digits") }, T("Ziffern"));
+  /** Season texts that are still the automatic ones follow the chosen spelling; a text typed by hand stays as it is. */
+  let lineStyle = "words";
+  const syncLines = () => {
+    const to = G.seasonNum === "digits" ? "digits" : "words";
+    if (to === lineStyle) return;
+    for (const s of slots) if (s.season != null && P[s.key] && P[s.key].line === seasonLine(s.season, lineStyle)) P[s.key].line = seasonLine(s.season, to);
+    lineStyle = to;
+  };
   const posBelow = h("button", { class: "seg", type: "button", onclick: () => setPos("below") }, T("Unter dem Titel")), posFree = h("button", { class: "seg", type: "button", onclick: () => setPos("free") }, T("Frei"));
   const trimChk = h("input", { type: "checkbox", onchange: e => { setTitle("trim", e.target.checked); syncControls(); repaintTitle(); syncCustom(); } });
   const allChk = h("input", { type: "checkbox", checked: true, onchange: e => {
@@ -712,6 +722,8 @@ function makeBuilder(opts) {
     const bl = val(key, "blend");
     blendOff.classList.toggle("on", bl === "off"); blendDark.classList.toggle("on", bl === "dark"); blendLight.classList.toggle("on", bl === "light");
     ctl.blendAmount.row.hidden = ctl.blendHeight.row.hidden = bl === "off";
+    syncLines();
+    numWords.classList.toggle("on", G.seasonNum !== "digits"); numDigits.classList.toggle("on", G.seasonNum === "digits");
     posBelow.classList.toggle("on", G.seasonPos !== "free"); posFree.classList.toggle("on", G.seasonPos === "free");
     ctl.gap.row.hidden = G.seasonPos === "free"; ctl.seasonY.row.hidden = G.seasonPos !== "free";
     trimChk.checked = !!val(key, "trim"); trimChk.closest("label").hidden = mode !== "logo";
@@ -838,6 +850,7 @@ function makeBuilder(opts) {
     slider(T("Titelgröße"), "titleScale", 0.4, 1.6, 0.01, pct, true),
     slider(T("Titelhöhe"), "titleY", 0, 1, 0.005, pct, true));
   seasonBody.append(
+    h("div", { class: "brow" }, h("span", { class: "blab" }, T("Schreibweise")), h("div", { class: "segs" }, numWords, numDigits)),
     h("label", { class: "brow" }, h("span", { class: "blab" }, T("Text")), lineInp),
     h("div", { class: "brow" }, h("span", { class: "blab" }, T("Farbe")), swatches, pipette, colorInp, colorAuto),
     h("div", { class: "brow" }, h("span", { class: "blab" }, T("Position der Zeile")), h("div", { class: "segs" }, posBelow, posFree)),

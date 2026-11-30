@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.8 – 2026-11-30
+
+**New**
+- Poster builder, season text: choose the spelling, **spelled out** (“Season One”, default) or **digits** (“Season 01” … “Season 10”). It applies to all season posters at once, is kept in the saved look and in presets, and a text you typed by hand stays as it is
 ## 0.10.7 – 2026-11-30
 
 **New**

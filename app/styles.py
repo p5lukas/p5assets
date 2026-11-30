@@ -33,6 +33,8 @@ def sanitize(style: object) -> dict:
         out["upper"] = style["upper"]
     if style.get("seasonPos") in ("below", "free"):
         out["seasonPos"] = style["seasonPos"]
+    if style.get("seasonNum") in ("words", "digits"):
+        out["seasonNum"] = style["seasonNum"]
     if style.get("logoColorMode") in ("off", "color"):
         out["logoColorMode"] = style["logoColorMode"]
     if style.get("tint") in ("off", "mono", "tint", "duotone"):

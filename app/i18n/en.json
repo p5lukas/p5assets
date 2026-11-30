@@ -1186,5 +1186,10 @@
 "Assets-Ordner": "Assets folder",
 "Ein Ordner mit Postern gehört zu keinem Titel (Papierkorb & Aufräumen)": "One folder with posters belongs to no title (Trash & clean-up)",
 "Webhook, Diagnose, Sicherung": "Webhook, diagnosis, backup",
-"Sonarr/Radarr können p5assets per Webhook melden, wenn ein Titel hinzukommt (Einstellungen → Bibliotheken). Neue Seite „Diagnose“ (Fußzeile) prüft Verbindungen, Ordner und Platz. Einstellungen, Vorlagen und Looks lassen sich als ZIP sichern und einspielen. Tasten: „/“ springt zur Suche, Esc verlässt Seiten, ← → blättern „Bald erscheinend“. Statistik als CSV.": "Sonarr/Radarr can tell p5assets by webhook when a title is added (Settings → Libraries). A new “Diagnosis” page (footer) checks connections, folders and space. Settings, presets and looks can be saved as a ZIP and restored. Keys: “/” jumps to the search, Esc leaves pages, ← → move “Coming soon”. Statistics as CSV."
+"Sonarr/Radarr können p5assets per Webhook melden, wenn ein Titel hinzukommt (Einstellungen → Bibliotheken). Neue Seite „Diagnose“ (Fußzeile) prüft Verbindungen, Ordner und Platz. Einstellungen, Vorlagen und Looks lassen sich als ZIP sichern und einspielen. Tasten: „/“ springt zur Suche, Esc verlässt Seiten, ← → blättern „Bald erscheinend“. Statistik als CSV.": "Sonarr/Radarr can tell p5assets by webhook when a title is added (Settings → Libraries). A new “Diagnosis” page (footer) checks connections, folders and space. Settings, presets and looks can be saved as a ZIP and restored. Keys: “/” jumps to the search, Esc leaves pages, ← → move “Coming soon”. Statistics as CSV.",
+"Schreibweise": "Spelling",
+"Ausgeschrieben": "Spelled out",
+"Ziffern": "Digits",
+"Staffeltext mit Ziffern": "Season text with digits",
+"Im Poster-Builder kannst du den Staffeltext ausgeschrieben („Season One“) oder mit Ziffern („Season 01“) schreiben lassen. Von Hand geänderte Texte bleiben.": "In the poster builder you can have the season text written spelled out (“Season One”) or with digits (“Season 01”). Texts you changed by hand stay."
 }
