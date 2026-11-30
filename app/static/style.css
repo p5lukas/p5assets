@@ -842,3 +842,13 @@ a,button,.btn,.chip,.tab,.seg,.az,.ovi,.ov-btn,.pick,label.opt,select,summary,[r
 .kv b,.kv .link{color:var(--text);font-weight:700;text-align:right}
 .link{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;text-decoration:underline;font:inherit}
 @media(max-width:700px){.statsgrid{grid-template-columns:minmax(0,1fr)}.pie{width:128px;height:128px}.pie>div{width:88px;height:88px}.brow2{grid-template-columns:minmax(80px,120px) 1fr 48px}}
+/* diagnosis, webhook, backup (0.10.7) */
+.stathead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px}.stathead .stath{margin:0}
+.diag{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:900px}
+.diagsum{padding:12px 16px;border:1px solid var(--line);border-radius:10px;font-weight:700}
+.diagsum.ok{color:var(--ok);border-color:var(--ok)}.diagsum.warn{color:#ffcc00;border-color:#ffcc00}.diagsum.bad{color:#ff4d5e;border-color:#ff4d5e}
+.drow{display:grid;grid-template-columns:22px minmax(110px,200px) minmax(0,1fr);gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px dashed var(--line);font-size:13px}.drow:last-child{border-bottom:0}
+.drow .dmark{font-weight:700;text-align:center}.drow.ok .dmark{color:var(--ok)}.drow.warn .dmark{color:#ffcc00}.drow.bad .dmark{color:#ff4d5e}.drow.off{opacity:.6}
+.ddetail{color:var(--muted);overflow-wrap:anywhere}.drow.bad .ddetail{color:#ff8a96}
+@media(max-width:700px){.drow{grid-template-columns:22px minmax(0,1fr)}.drow .ddetail{grid-column:2}}
+.hookbox{margin:6px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px}

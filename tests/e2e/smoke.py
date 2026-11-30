@@ -1,0 +1,178 @@
+"""Browser smoke test: starts a fake Plex/Radarr/Sonarr and the app, scans, then opens the main pages at phone / tablet / desktop size in German and
+English and fails on JavaScript errors, server errors (5xx) and page-wide horizontal scrolling. Run: ``python tests/e2e/smoke.py``.
+Needs ``pip install playwright`` and an installed Chromium (``playwright install chromium``, or P5_E2E_CHROMIUM=/path/to/chrome).
+It does NOT test Safari / iOS or a real Plex, Radarr or Sonarr."""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).parent))
+import mock_servers
+
+VIEWPORTS = {"phone": (390, 844), "tablet": (820, 1180), "desktop": (1300, 900)}
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def wait(url: str, tries: int = 60) -> None:
+    for _ in range(tries):
+        try:
+            urllib.request.urlopen(url, timeout=2)
+            return
+        except Exception:      # noqa: BLE001
+            time.sleep(0.5)
+    raise SystemExit(f"timeout waiting for {url}")
+
+
+def make_assets(root: Path) -> None:
+    for t, y in mock_servers.MOVIES[:4]:
+        d = root / "Movies" / f"{t} ({y})"
+        d.mkdir(parents=True)
+        Image.open(__import__("io").BytesIO(mock_servers.jpg(t, (800, 1200)))).save(d / "poster.jpg")
+    for t, y, n in mock_servers.SHOWS[:2]:
+        d = root / "Series" / f"{t} ({y})"
+        d.mkdir(parents=True)
+        for name in ["poster"] + [f"Season{s:02d}" for s in range(1, n)]:
+            Image.open(__import__("io").BytesIO(mock_servers.jpg(t + name, (800, 1200)))).save(d / f"{name}.jpg")
+
+
+def main() -> int:
+    tmp = Path(tempfile.mkdtemp(prefix="p5e2e-"))
+    cfg, assets = tmp / "cfg", tmp / "assets"
+    cfg.mkdir()
+    assets.mkdir()
+    make_assets(assets)
+    mock_port, app_port = free_port(), free_port()
+    base = f"http://127.0.0.1:{mock_port}"
+    (cfg / "config.json").write_text(json.dumps({
+        "onboarded": True, "plex": {"url": base, "token": "t", "server_name": "Mock"},
+        "libraries": [{"key": "1", "title": "Movies", "type": "movie", "enabled": True, "world": "w1"}, {"key": "2", "title": "Series", "type": "show", "enabled": True, "world": "w1"}],
+        "worlds": [{"id": "w1", "name": "HD", "hue": 140, "assets_path": str(assets), "search_depth": 3, "languages": ["xx", "de", "en"]}],
+        "arr": [{"id": "r1", "kind": "radarr", "name": "Radarr", "url": base, "api_key": "k", "world": "w1"}, {"id": "s1", "kind": "sonarr", "name": "Sonarr", "url": base, "api_key": "k", "world": "w1"}],
+        "scan_interval_minutes": 0}))
+    env = {**os.environ, "P5_CONFIG_DIR": str(cfg), "PYTHONPATH": str(ROOT)}
+    procs = [subprocess.Popen([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(Path(__file__).parent)!r}); import uvicorn, mock_servers; uvicorn.run(mock_servers.app, host='127.0.0.1', port={mock_port}, log_level='warning')"], env=env),
+             subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(app_port), "--log-level", "warning"], cwd=ROOT, env=env)]
+    problems: list[str] = []
+    try:
+        wait(f"{base}/")
+        url = f"http://127.0.0.1:{app_port}"
+        wait(url + "/api/health")
+        req = urllib.request.Request(url + "/api/scan", method="POST", headers={"X-Requested-With": "p5assets"})
+        urllib.request.urlopen(req, timeout=10)
+        for _ in range(60):
+            st = json.load(urllib.request.urlopen(url + "/api/status", timeout=5))
+            if st.get("scanned_at") and not st.get("running"):
+                break
+            time.sleep(0.5)
+        else:
+            raise SystemExit("scan did not finish")
+        seen = urllib.request.Request(url + "/api/news/seen", data=b'{"ids": [], "version": true}', method="POST", headers={"X-Requested-With": "p5assets", "Content-Type": "application/json"})
+        urllib.request.urlopen(seen, timeout=5)              # no "what is new" dialog in the way
+        if st.get("error") or sum(w["items"] for w in st["worlds"].values()) < 6:
+            raise SystemExit(f"scan result unexpected: {st}")
+        try:
+            browse(url, problems)
+        except Exception as e:      # noqa: BLE001  a crash of the test itself counts as a failure, with what was found so far
+            problems.append(f"test run aborted: {e!r}")
+    finally:
+        for p in procs:
+            p.terminate()
+        shutil.rmtree(tmp, ignore_errors=True)
+    for p in problems:
+        print("PROBLEM:", p)
+    print("smoke test:", "FAILED" if problems else "ok")
+    return 1 if problems else 0
+
+
+def browse(url: str, problems: list[str]) -> None:
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        exe = os.environ.get("P5_E2E_CHROMIUM")
+        browser = pw.chromium.launch(executable_path=exe) if exe else pw.chromium.launch()
+        for lang in ("en", "de"):
+            for vname, (w, h) in VIEWPORTS.items():
+                page = browser.new_page(viewport={"width": w, "height": h}, locale=lang, has_touch=vname != "desktop")
+                tag = f"[{lang} {vname}]"
+                page.on("pageerror", lambda e, tag=tag: problems.append(f"{tag} JS error: {e}"))
+                page.on("console", lambda m, tag=tag: problems.append(f"{tag} console error: {m.text}") if m.type == "error" and "Failed to load resource" not in m.text else None)
+                page.on("response", lambda r, tag=tag: problems.append(f"{tag} HTTP {r.status} {r.url}") if r.status >= 500 else None)
+
+                def overflow(where: str, page=page, tag=tag) -> None:
+                    if page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1"):
+                        problems.append(f"{tag} horizontal scrolling on {where}")
+
+                page.goto(url + "/")
+                page.set_default_timeout(15000)
+                page.wait_for_selector(".card", state="attached")
+                page.wait_for_timeout(800)
+                overflow("dashboard")
+                if not page.locator(".upslide").count():
+                    problems.append(f"{tag} 'Coming soon' strip is empty")
+                if not page.locator("#scanago").count():
+                    problems.append(f"{tag} scan time missing in the header")
+                # statistics, diagnosis, logs: open, look, Esc back
+                for button, view in (("button[title='Statistics'], button[title='Statistik']", "stats"), ("#logbtn", "logs")):
+                    page.click(button)
+                    page.wait_for_timeout(700)
+                    if page.evaluate("S.view") != view:
+                        problems.append(f"{tag} {view} page did not open")
+                    overflow(view)
+                    page.keyboard.press("Escape")
+                    page.wait_for_timeout(300)
+                    if page.evaluate("S.view") != "dash":
+                        problems.append(f"{tag} Esc did not leave {view}")
+                page.evaluate("diagPage()")
+                page.wait_for_selector(".drow")
+                overflow("diagnosis")
+                page.keyboard.press("Escape")
+                page.wait_for_selector(".card")
+                # a movie preview and a series drawer
+                page.locator(".card.movie .poster").first.click()
+                page.wait_for_timeout(600)
+                if page.locator(".modalwrap, .scrim").count():
+                    overflow("preview")
+                    page.keyboard.press("Escape")
+                    page.wait_for_timeout(300)
+                page.locator(".card:not(.movie)").first.click()
+                page.wait_for_selector(".drawer")
+                overflow("series view")
+                page.keyboard.press("Escape")
+                # settings: every step
+                page.click("button[title='Einstellungen'], button[title='Settings']")
+                page.wait_for_timeout(500)
+                wide = page.locator(".stepnav button")           # desktop: side bar; phone / tablet: a list of steps and a back button
+                count = wide.count() or page.locator(".mrow").count()
+                if count < 5:
+                    problems.append(f"{tag} settings: only {count} steps found")
+                for i in range(count):
+                    if wide.count():
+                        wide.nth(i).click()
+                    else:
+                        page.locator(".mrow").nth(i).click()
+                    page.wait_for_timeout(250)
+                    overflow(f"settings step {i + 1}")
+                    if not wide.count():
+                        page.click(".mback")
+                page.close()
+        browser.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

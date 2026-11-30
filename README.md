@@ -126,6 +126,14 @@ The chart symbol in the header opens a page with a ring of where your posters co
 
 <img src="docs/images/statistics.png" alt="Statistics page" width="560">
 
+### Webhook, diagnosis, backup, keys
+- **Webhook:** under Settings → Libraries you can let Sonarr/Radarr start a scan. Copy the address shown there into Sonarr/Radarr (Settings → Connect → + → Webhook, method POST, on import and on add). New titles then show up at once; many messages in a row lead to one scan. The key is part of the address, so do not share it.
+- **Diagnosis:** the link “Diagnosis” in the footer checks Plex, Sonarr/Radarr, the image sources, the assets folders (writable, free space), the last scan and folders that belong to no title. Nothing is changed.
+- **Backup:** Settings → Libraries → “Download backup” saves settings, presets, saved looks and “Search later” as a ZIP (without API keys and tokens); “Restore backup” puts it back.
+- **Keys:** `/` jumps to the search, `Esc` leaves statistics, logs and diagnosis and closes dialogs, `←` `→` move the “Coming soon” strip while you point at it.
+
+<img src="docs/images/diagnosis.png" alt="Diagnosis page" width="560">
+
 ### History and “Search later”
 The tab **History** next to the trash lists every change of a poster with a small before/after picture, how it was made (upload, builder, online, Plex, import …), and “Restore” (as long as the trash still has the old one).
 

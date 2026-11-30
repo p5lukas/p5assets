@@ -378,6 +378,7 @@ async function loadVersion() {
       v.branch ? link(T("Branch: {0}", v.branch), v.branch_url) : null,
       v.commit_short ? link(T("Commit {0}", v.commit_short), v.commit_url) : null,
       h("a", { href: "#", onclick: e => { e.preventDefault(); checkNews(true); } }, T("Neuigkeiten")),
+      h("a", { href: "#", onclick: e => { e.preventDefault(); diagPage(); } }, T("Diagnose")),
       h("a", { href: "#", onclick: e => { e.preventDefault(); location.reload(); } }, T("Neu laden")),
       S.auth && S.auth.enabled ? h("a", { href: "#", onclick: async e => { e.preventDefault(); await api("/auth/logout", { method: "POST" }); location.reload(); } }, T("Abmelden")) : null,
       h("span", { id: "fscan", class: "fscan" }), link("GitHub ↗", v.repo));
@@ -640,18 +641,37 @@ function logoEl(word) {
 
 /* ============================================================ statistics === */
 const STAT_COLORS = ["var(--accent)", "#33d6ff", "#ffcc00", "#ff7ad9", "#b388ff", "#ff8a4c", "#8aa39a"];
+/** The numbers of the statistics page as a CSV file: section, name, value. */
+function statsCsv(d) {
+  const rows = [["section", "name", "value"], ["general", "world", d.world], ["general", "titles", d.titles], ["history", "since", d.history.since ? new Date(d.history.since * 1000).toISOString().slice(0, 10) : ""],
+    ["history", "total", d.history.total], ["history", "deleted", d.history.deleted], ["history", "restored", d.history.restored]];
+  Object.entries(d.history.by_source).forEach(([k, n]) => rows.push(["source", k, n]));
+  Object.entries(d.history.providers).forEach(([k, n]) => rows.push(["online_provider", k, n]));
+  d.history.weekly.forEach(([day, n]) => rows.push(["week", day, n]));
+  Object.entries(d.quality.buckets).forEach(([k, n]) => rows.push(["quality", k, n]));
+  rows.push(["quality", "avg_width", d.quality.avg_width], ["quality", "bytes", d.quality.bytes]);
+  Object.entries(d.waiting).forEach(([k, n]) => rows.push(["waiting", k, n]));
+  Object.entries(d.builder).filter(([, v]) => typeof v === "number").forEach(([k, n]) => rows.push(["builder", k, n]));
+  Object.entries(d.storage).forEach(([k, n]) => rows.push(["storage", k, n]));
+  const cell = v => /[",\n;]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+  const blob = new Blob(["\ufeff" + rows.map(r => r.map(cell).join(",")).join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
+  const a = h("a", { href: URL.createObjectURL(blob), download: `p5assets-statistics-${new Date().toISOString().slice(0, 10)}.csv` });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
 async function statsPage() {
   S.view = "stats"; clearInterval(S.logTimer); clearInterval(S.upTimer);
   checkAlerts(true);
   const back = () => dashboard();
+  const csvBtn = h("button", { class: "btn sm", disabled: true, title: T("Die Zahlen dieser Seite als CSV-Datei (für Excel o. ä.)") }, icon("download", 15), T("Als CSV speichern"));
   const body = h("div", { class: "statsgrid" }, h("div", { class: "empty" }, h("span", { class: "spin" }), T(" Zähle …")));
   fill(app,
     h("header", { class: "top" }, h("div", { class: "in" }, logoEl("stats"), h("div", { class: "spacer" }),
       h("button", { class: "btn tb", onclick: back }, icon("back"), h("span", { class: "lbl" }, T("Zurück zum Dashboard"))),
       h("button", { class: "btn tb icon", title: T("Einstellungen"), onclick: () => wizard(true) }, icon("gear", 20)))),
-    h("main", {}, h("h1", { class: "stath" }, T("Statistik")), body));
+    h("main", {}, h("div", { class: "stathead" }, h("h1", { class: "stath" }, T("Statistik")), csvBtn), body));
   let d;
   try { d = await api("/stats?world=" + encodeURIComponent(S.world)); } catch (e) { fill(body, h("div", { class: "status bad" }, e.message)); return; }
+  csvBtn.disabled = false; csvBtn.onclick = () => statsCsv(d);
   const card = (title, ...kids) => h("section", { class: "statcard" }, h("h3", {}, title), ...kids);
   const pct = (n, t) => t ? Math.round(n / t * 100) : 0;
   const pie = (title, rows, note) => {
@@ -691,6 +711,36 @@ async function statsPage() {
       [T("Vorlagen"), b.presets], [T("Standard-Look"), b.default || T("eingebaut")], ...b.fonts.slice(0, 3).map(([f, n], i) => [i ? "" : T("Beliebteste Schrift"), `${f} (${n})`])]),
     kv(T("Speicher"), [[T("Assets-Ordner (Poster dieser Welt)"), fmtBytes(st.assets_bytes)], [T("Papierkorb"), `${fmtBytes(st.trash_bytes)} · ${pl(st.trash_groups, "Eintrag", "Einträge")}`],
       [T("Vorschaubilder (Cache)"), `${fmtBytes(st.thumbs_bytes)} · ${st.thumbs_files}`], [T("Bilder des Verlaufs"), fmtBytes(st.history_bytes)]]));
+}
+
+/* ========================================================== diagnosis === */
+async function diagPage() {
+  S.view = "diag"; clearInterval(S.logTimer); clearInterval(S.upTimer);
+  checkAlerts(true);
+  const back = () => dashboard();
+  const body = h("div", { class: "diag" }, h("div", { class: "empty" }, h("span", { class: "spin" }), T(" Prüfe …")));
+  const again = h("button", { class: "btn sm", onclick: () => run() }, icon("sync", 15), T("Erneut prüfen"));
+  fill(app,
+    h("header", { class: "top" }, h("div", { class: "in" }, logoEl("diag"), h("div", { class: "spacer" }),
+      h("button", { class: "btn tb", onclick: back }, icon("back"), h("span", { class: "lbl" }, T("Zurück zum Dashboard"))),
+      h("button", { class: "btn tb icon", title: T("Einstellungen"), onclick: () => wizard(true) }, icon("gear", 20)))),
+    h("main", {}, h("div", { class: "stathead" }, h("h1", { class: "stath" }, T("Diagnose")), again),
+      h("p", { class: "hint", style: "margin-top:0" }, T("Prüft, ob alles erreichbar und in Ordnung ist, wovon p5assets abhängt. Es wird nichts verändert.")), body));
+  const GROUPS = [["connections", T("Verbindungen")], ["sources", T("Bildquellen")], ["storage", T("Speicher")], ["library", T("Bibliothek")], ["system", T("System")]];
+  const MARK = { ok: "✓", warn: "!", bad: "✕", off: "–" };
+  async function run() {
+    again.disabled = true;
+    fill(body, h("div", { class: "empty" }, h("span", { class: "spin" }), T(" Prüfe …")));
+    let r;
+    try { r = await api("/diagnostics"); } catch (e) { fill(body, h("div", { class: "status bad" }, e.message)); again.disabled = false; return; }
+    const bad = r.checks.filter(c => c.state === "bad").length, warn = r.checks.filter(c => c.state === "warn").length;
+    fill(body,
+      h("div", { class: "diagsum " + (bad ? "bad" : warn ? "warn" : "ok") }, bad ? TP(bad, "Ein Problem gefunden", "{0} Probleme gefunden") : warn ? TP(warn, "Ein Hinweis", "{0} Hinweise") : T("Alles in Ordnung")),
+      GROUPS.map(([g, title]) => { const rows = r.checks.filter(c => c.group === g); return rows.length ? h("section", { class: "statcard" }, h("h3", {}, title),
+        rows.map(c => h("div", { class: "drow " + c.state }, h("span", { class: "dmark", "aria-hidden": "true" }, MARK[c.state]), h("b", {}, c.label), h("span", { class: "ddetail" }, c.detail)))) : null; }));
+    again.disabled = false;
+  }
+  run();
 }
 
 /* =============================================================== logs === */
@@ -799,7 +849,7 @@ async function logsPage() {
 function dashboard(opts) {
   const keep = !!(opts && opts.keep === true);       // after a language switch: rebuild from the data we already have
   S.view = "dash";
-  const qInput = h("input", { type: "search", placeholder: T("Titel suchen …"), id: "q", value: S.q, autocomplete: "off", enterkeyhint: "search", "aria-label": T("Titel suchen"), oninput: debounce(async e => { S.q = e.target.value; await loadItems(); renderChips(); renderGrid(); }, 150) });
+  const qInput = h("input", { type: "search", placeholder: T("Titel suchen …"), title: T("Tastenkürzel: / springt hierher"), id: "q", value: S.q, autocomplete: "off", enterkeyhint: "search", "aria-label": T("Titel suchen"), oninput: debounce(async e => { S.q = e.target.value; await loadItems(); renderChips(); renderGrid(); }, 150) });
   setAccent();
   const ws = cfg().worlds;
   fill(app,
@@ -920,6 +970,18 @@ function upcomingSlide(e) {
     h("div", { class: "uplinks" }, link("ThePosterDB", `https://theposterdb.com/search?term=${enc(term)}&section=${it.type === "movie" ? "movies" : "shows"}`),
       tmdb ? link("MediUX", `https://mediux.pro/${it.type === "movie" ? "movies" : "shows"}/${tmdb}`) : null)));
 }
+/** Keys: "/" jumps to the search, Esc leaves statistics / logs / diagnosis (and closes dialogs), ← → move the "Coming soon" strip while it is pointed at or focused. */
+function initKeys() {
+  document.addEventListener("keydown", e => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target, typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+    const overlay = document.querySelector(".modalwrap, .scrim, .worldfx");
+    if (e.key === "Escape" && !overlay && ["stats", "logs", "diag"].includes(S.view) && !typing) { dashboard(); return; }
+    if (typing || overlay) return;
+    if (e.key === "/" && S.view === "dash") { const q = $("#q"); if (q) { e.preventDefault(); q.focus(); q.select(); } }
+    else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && S.view === "dash" && S.upHot && S.upStep) { e.preventDefault(); S.upStep(e.key === "ArrowRight" ? 1 : -1); }
+  });
+}
 function renderUpcoming() {
   const el = $("#upnext"); if (!el) return;
   clearInterval(S.upTimer);
@@ -935,6 +997,7 @@ function renderUpcoming() {
     else if (dir < 0 && track.scrollLeft <= 4) track.scrollTo({ left: track.scrollWidth, behavior: reduced() ? "auto" : "smooth" });
     else track.scrollBy({ left: dir * w, behavior: reduced() ? "auto" : "smooth" });
   };
+  S.upStep = step;
   const nav = (cls, label, dir, txt) => h("button", { class: "btn upnav " + cls, type: "button", "aria-label": label, onclick: () => step(dir) }, icon(txt, 18));
   const wrap = h("div", { class: "upwrap" }, track);
   const navs = h("span", { class: "upnavs" }, nav("up-prev", T("Zurück"), -1, "chevl"), nav("up-next", T("Weiter"), 1, "chevr"));
@@ -942,8 +1005,8 @@ function renderUpcoming() {
     h("span", { class: "spacer" }), h("span", { class: "hint", style: "margin:0" }, TP(list.length, "Ein Titel", "{0} Titel")), navs), wrap);
   const fits = () => track.scrollWidth <= track.clientWidth + 4;
   requestAnimationFrame(() => navs.hidden = fits());
-  const hold = () => { paused = true; clearTimeout(resume); };
-  const free = (ms = 0) => { clearTimeout(resume); resume = setTimeout(() => { paused = false; }, ms); };
+  const hold = () => { paused = true; S.upHot = true; clearTimeout(resume); };
+  const free = (ms = 0) => { S.upHot = false; clearTimeout(resume); resume = setTimeout(() => { paused = false; }, ms); };
   wrap.addEventListener("mouseenter", hold); wrap.addEventListener("mouseleave", () => free());
   wrap.addEventListener("focusin", hold); wrap.addEventListener("focusout", () => free());
   wrap.addEventListener("touchstart", hold, { passive: true }); wrap.addEventListener("touchend", () => free(8000), { passive: true });
@@ -1847,7 +1910,9 @@ async function uploadSlot(it, slot, files, draw, origin) {
 
 function modal(title, body, footer) {
   const wrap = h("div", { class: "modalwrap", onclick: e => { if (e.target === wrap) close(); } });
-  const close = () => wrap.remove();
+  const onKey = e => { if (e.key === "Escape" && !e.defaultPrevented && [...document.querySelectorAll(".modalwrap")].pop() === wrap) { e.preventDefault(); close(); } };
+  const close = () => { document.removeEventListener("keydown", onKey); wrap.remove(); };
+  document.addEventListener("keydown", onKey);
   wrap.append(h("div", { class: "modal" }, h("header", {}, h("h2", { class: "grow" }, title), h("button", { class: "btn ghost sm", onclick: close }, "✕")),
     h("div", { class: "body" }, body), footer ? h("footer", {}, footer) : null));
   document.body.append(wrap);
@@ -2739,6 +2804,46 @@ function wPlex(nav, c) {
 }
 
 /** Hidden Plex collections: foldable list with the names, show again one by one or all at once. */
+/** Sonarr / Radarr call this address when a title is added or imported: p5assets scans right away instead of waiting for the interval. */
+function webhookBlock() {
+  const box = h("div", { class: "optgroup", style: "margin-top:18px" });
+  const draw = async () => {
+    let w; try { w = await api("/webhook"); } catch { return; }
+    const url = w.path ? location.origin + w.path : "";
+    const field = h("input", { type: "text", readonly: true, value: url, style: "width:100%", onfocus: e => e.target.select() });
+    const post = async body => { try { await api("/webhook", { json: body }); } catch (e) { toast(e.message, "bad"); } draw(); };
+    fill(box, h("label", { class: "opt" }, h("input", { type: "checkbox", checked: w.enabled, onchange: e => post({ enabled: e.target.checked }) }),
+      h("div", {}, T("Sonarr/Radarr dürfen einen Scan auslösen (Webhook)"), h("small", {}, T("Neue Titel erscheinen dann sofort, nicht erst beim nächsten Scan nach Intervall. Mehrere Meldungen kurz hintereinander ergeben einen Scan.")))),
+      w.enabled ? h("div", { class: "hookbox" }, h("label", { class: "f" }, T("Adresse für Sonarr/Radarr")), field,
+        h("div", { class: "row wrap", style: "margin-top:8px" },
+          h("button", { class: "btn sm", onclick: async () => { try { await navigator.clipboard.writeText(url); toast(T("Kopiert ✓"), "ok"); } catch { field.select(); toast(T("Bitte mit Strg+C kopieren"), "ok"); } } }, T("Kopieren")),
+          h("button", { class: "btn sm", onclick: () => { if (confirm(T("Neuen Schlüssel erzeugen? Die alte Adresse funktioniert dann nicht mehr."))) post({ enabled: true, regenerate: true }); } }, T("Neuer Schlüssel"))),
+        h("p", { class: "hint" }, T("In Sonarr/Radarr: Einstellungen → Verbinden → + → Webhook. Als URL diese Adresse eintragen (mit dem Namen oder der IP, unter der Sonarr/Radarr p5assets erreicht), Methode POST, auslösen bei „Beim Import“ und „Beim Hinzufügen“. Der Schlüssel steht in der Adresse: nicht weitergeben."))
+        , w.last ? h("p", { class: "hint" }, T("Letzter Aufruf: {0} ({1})", new Date(w.last.at * 1000).toLocaleString(LOCALE), w.last.event)) : null) : null);
+  };
+  draw();
+  return box;
+}
+
+/** Backup of the settings (without API keys and tokens) and putting it back. */
+function backupBlock() {
+  const inp = h("input", { type: "file", accept: ".zip,application/zip", hidden: true, onchange: async () => {
+    const f = inp.files[0]; inp.value = ""; if (!f) return;
+    if (!confirm(T("Sicherung „{0}“ einspielen? Einstellungen, Vorlagen, Looks und „Später suchen“ werden damit ergänzt oder überschrieben. API-Schlüssel und Tokens bleiben, wie sie sind.", f.name))) return;
+    const fd = new FormData(); fd.append("file", f);
+    try {
+      const r = await api("/backup/restore", { method: "POST", body: fd });
+      toast(T("Sicherung eingespielt ✓ ({0} Vorlagen, {1} Looks)", r.presets, r.looks), "ok");
+      setTimeout(() => location.reload(), 1200);
+    } catch (e) { toast(e.message, "bad"); }
+  } });
+  return h("div", { class: "optgroup", style: "margin-top:18px" }, h("label", { class: "f" }, T("Sicherung")),
+    h("p", { class: "hint", style: "margin-top:0" }, T("Eine ZIP-Datei mit deinen Einstellungen, Vorlagen und gespeicherten Looks des Poster-Builders. API-Schlüssel und Tokens sind nicht enthalten, die Poster liegen im Assets-Ordner.")),
+    h("div", { class: "row wrap" }, h("a", { class: "btn sm", href: "/api/backup", download: "" }, icon("download", 15), T("Sicherung herunterladen")),
+      h("button", { class: "btn sm", onclick: () => inp.click() }, icon("upload", 15), T("Sicherung einspielen …")),
+      h("button", { class: "btn sm", onclick: () => diagPage() }, icon("terminal", 15), T("Diagnose öffnen"))), inp);
+}
+
 function hiddenCollections() {
   const box = h("div");
   const load = async () => {
@@ -2773,6 +2878,8 @@ function wLibs(nav, c) {
     h("label", { class: "f" }, T("Höchstens so viele Titel")),
     h("input", { type: "number", min: 1, max: 60, value: c.upcoming.limit || 24, style: "width:120px", onchange: e => savePatch({ upcoming: { limit: +e.target.value || 24 } }).then(loadUpcoming) }),
     hiddenCollections(),
+    webhookBlock(),
+    backupBlock(),
     h("p", { class: "hint" }, T("p5assets gleicht Plex, Sonarr/Radarr und die Assets-Ordner im Hintergrund ab und aktualisiert die Liste der fehlenden Poster. Dabei wird nichts heruntergeladen oder verändert.")),
     nav());
 }
@@ -3069,4 +3176,5 @@ function wDone() {
   }, { passive: true });
 })();
 
+initKeys();
 boot();

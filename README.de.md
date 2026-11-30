@@ -128,6 +128,14 @@ Das Diagramm-Symbol in der Kopfzeile öffnet eine Seite mit einem Ring „Woher 
 
 <img src="docs/images/statistics.png" alt="Statistikseite" width="560">
 
+### Webhook, Diagnose, Sicherung, Tasten
+- **Webhook:** unter Einstellungen → Bibliotheken kannst du Sonarr/Radarr einen Scan auslösen lassen. Die dort angezeigte Adresse trägst du in Sonarr/Radarr ein (Einstellungen → Verbinden → + → Webhook, Methode POST, beim Import und beim Hinzufügen). Neue Titel erscheinen dann sofort; mehrere Meldungen kurz hintereinander ergeben einen Scan. Der Schlüssel steckt in der Adresse, gib sie nicht weiter.
+- **Diagnose:** der Link „Diagnose“ in der Fußzeile prüft Plex, Sonarr/Radarr, die Bildquellen, die Assets-Ordner (beschreibbar, freier Platz), den letzten Scan und Ordner, die zu keinem Titel gehören. Es wird nichts verändert.
+- **Sicherung:** Einstellungen → Bibliotheken → „Sicherung herunterladen“ speichert Einstellungen, Vorlagen, gespeicherte Looks und „Später suchen“ als ZIP (ohne API-Schlüssel und Tokens); „Sicherung einspielen“ stellt sie wieder her.
+- **Tasten:** `/` springt zur Suche, `Esc` verlässt Statistik, Logs und Diagnose und schließt Dialoge, `←` `→` blättern „Bald erscheinend“, solange du darauf zeigst.
+
+<img src="docs/images/diagnosis.png" alt="Diagnoseseite" width="560">
+
 ### Verlauf und „Später suchen“
 Der Reiter **Verlauf** neben dem Papierkorb listet jede Änderung eines Posters mit kleinem Vorher/Nachher-Bild, der Art der Änderung (Upload, Builder, Online-Wahl, Plex, Import …) und „Wiederherstellen“ (solange der Papierkorb die alte Version hat).
 

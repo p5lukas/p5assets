@@ -32,11 +32,14 @@ from starlette.middleware.gzip import GZipMiddleware
 from . import arr as arrmod
 from . import (
     auth,
+    backup,
     builder_store,
     changes,
     collection_assets,
     config,
+    diagnostics,
     history,
+    hooks,
     i18n,
     kometa,
     logs,
@@ -269,7 +272,7 @@ class ConfigPatch(BaseModel):
 @app.post("/api/config")
 async def set_config(body: ConfigPatch):
     patch = config.strip_masked(body.patch)
-    for forbidden in ("client_id", "onboarded"):
+    for forbidden in ("client_id", "onboarded", "webhook"):
         patch.pop(forbidden, None)
     if "worlds" in patch:
         worlds = patch["worlds"]
@@ -511,6 +514,65 @@ async def start_scan():
 @app.get("/api/status")
 async def status():
     return scanner.summary()
+
+
+# ------------------------------------------- webhook / diagnosis / backup ---
+
+@app.api_route("/api/hook/arr", methods=["POST", "GET"])
+async def hook_arr(request: Request, key: str = ""):
+    """Called by Sonarr / Radarr (Connect → Webhook). The secret key is in the address (?key=) or in the header X-Api-Key; no login needed."""
+    if not hooks.key_ok(key or request.headers.get("x-api-key", "")):
+        log.warning("Webhook: refused (wrong key or switched off)")
+        await asyncio.sleep(1)                       # slows guessing down
+        raise HTTPException(403, tr("Ungültiger Schlüssel"))
+    event = ""
+    if request.method == "POST":
+        try:
+            body = await request.json()
+            event = str(body.get("eventType", "")) if isinstance(body, dict) else ""
+        except ValueError:
+            pass
+    if event in hooks.IGNORED:
+        return {"ok": True, "scan": False}
+    hooks.trigger(event or "call")
+    return {"ok": True, "scan": True}
+
+
+class WebhookBody(BaseModel):
+    enabled: bool
+    regenerate: bool = False
+
+
+@app.get("/api/webhook")
+async def webhook_info():
+    return hooks.info()
+
+
+@app.post("/api/webhook")
+async def webhook_set(body: WebhookBody):
+    return hooks.set_enabled(body.enabled, body.regenerate)
+
+
+@app.get("/api/diagnostics")
+async def diagnostics_run():
+    return {"checks": await diagnostics.run(_orphans), "version": version.BASE_VERSION}
+
+
+@app.get("/api/backup")
+async def backup_download():
+    data = await asyncio.to_thread(backup.build)
+    fname = f"p5assets-backup-{datetime.datetime.now().astimezone().date().isoformat()}.zip"
+    return Response(data, media_type="application/zip", headers={"Content-Disposition": f"attachment; filename={fname}", "Cache-Control": "no-store"})
+
+
+@app.post("/api/backup/restore")
+async def backup_restore(file: Annotated[UploadFile, File()]):
+    raw = await file.read(backup.MAX_ZIP + 1)
+    try:
+        done = await asyncio.to_thread(backup.restore, raw)
+    except backup.BackupError:
+        raise HTTPException(400, tr("Das ist keine Sicherung von p5assets")) from None
+    return {"ok": True, **done}
 
 
 def _is_weak(it: dict, min_w: int, ratio: bool) -> bool:

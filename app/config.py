@@ -41,6 +41,7 @@ DEFAULTS: dict = {
         "telegram": {"enabled": False, "token": "", "chat_id": ""},
         "ntfy": {"enabled": False, "url": "https://ntfy.sh", "topic": "", "token": ""},
     },
+    "webhook": {"enabled": False, "token": ""},     # Sonarr/Radarr call p5assets when something is added (see hooks.py)
     "upcoming": {"enabled": True, "days": 60, "limit": 24},       # strip "Bald erscheinend" above the list: titles that come out within this many days
     "hidden_collections": [],   # ausgeblendete Plex-Collections (IDs „Bibliothek:Collection“)
     "news_version_seen": "",   # letzte Version, für die der kurze Update-Hinweis gezeigt wurde
@@ -156,7 +157,7 @@ def update(patch: dict) -> dict:
         return get()
 
 
-SECRET_PATHS = [("plex", "token"), ("apis", "tmdb"), ("apis", "tvdb"), ("apis", "tvdb_pin"), ("apis", "fanart")]
+SECRET_PATHS = [("plex", "token"), ("apis", "tmdb"), ("apis", "tvdb"), ("apis", "tvdb_pin"), ("apis", "fanart"), ("webhook", "token")]
 NOTIFY_SECRETS = [("discord", "webhook"), ("telegram", "token"), ("ntfy", "token")]   # below cfg["notify"]
 MASK = "********"
 

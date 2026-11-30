@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.7 – 2026-11-30
+
+**New**
+- **Webhook for Sonarr and Radarr** (Settings → Libraries): switch it on, copy the address into Sonarr/Radarr (Settings → Connect → Webhook) and p5assets scans when a title is added or imported, instead of waiting for the interval. Many messages in a row lead to one scan (15 s of quiet first). The secret key is part of the address, a wrong key is refused; it works with a login switched on, because Sonarr/Radarr cannot sign in
+- **Diagnosis page** (link “Diagnosis” in the footer or in the settings): is Plex, every Radarr/Sonarr and each image source (TMDb, TVDB, fanart.tv) reachable, are the assets folders there and writable (with free space), how old is the last scan, which folders with posters belong to no title. Nothing is changed
+- **Backup** (Settings → Libraries): download a ZIP with the settings, presets and saved looks of the poster builder and the “Search later” marks, and restore it. API keys, tokens and the webhook key are not inside; on restore the keys already set stay. Only known file names and sizes are accepted
+- **Keys:** “/” jumps to the search, Esc leaves statistics, logs and diagnosis and closes dialogs, ← → move the “Coming soon” strip while you point at it
+- Statistics: “Save as CSV”
+- A **browser test** in the build (phone, tablet, desktop, German and English): opens the main pages, fails on JavaScript errors, server errors and sideways scrolling. It does not test Safari/iOS
 ## 0.10.6 – 2026-11-28
 
 **Changed**

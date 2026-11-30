@@ -91,6 +91,23 @@ def mark(item_id: str, slot: str, seen: list[str]) -> bool:
     return True
 
 
+def restore_marks(incoming: dict) -> int:
+    """From a backup: take over marks that are not there yet (checked structure, limit kept). Returns how many were added."""
+    added = 0
+    with _lock:
+        data = _load()
+        for k, m in incoming.items():
+            if not (isinstance(m, dict) and isinstance(m.get("item_id"), str) and isinstance(m.get("slot"), str)) or k in data["marks"] or len(data["marks"]) >= MAX_MARKS:
+                continue
+            seen = [s for s in (m.get("seen") or []) if isinstance(s, str)][:500]
+            data["marks"][key(m["item_id"], m["slot"])] = {"item_id": m["item_id"], "slot": m["slot"], "added": int(m.get("added") or time.time()),
+                                                            "checked": int(m.get("checked") or time.time()), "seen": seen, "new": []}
+            added += 1
+        if added:
+            _save(data)
+    return added
+
+
 def unmark(item_id: str, slot: str | None = None) -> None:
     """Take the mark away (of one tile, or of every tile of the title)."""
     with _lock:
