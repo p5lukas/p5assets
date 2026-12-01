@@ -812,7 +812,7 @@ a,button,.btn,.chip,.tab,.seg,.az,.ovi,.ov-btn,.pick,label.opt,select,summary,[r
 .uptitle{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .upwhen{color:var(--accent);font-weight:700}.upwhen.now{color:var(--ok)}
 .upchips{display:flex;flex-wrap:wrap;gap:6px}
-.uplinks{display:flex;gap:12px;font-size:12px;margin-top:auto}
+.uplinks{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;margin-top:auto}
 .upnav{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:34px;height:34px;padding:0;border-radius:50%;background:color-mix(in srgb,var(--bg) 85%,transparent);font-size:20px;line-height:1}
 
 @media(max-width:1100px){.uptrack{--per:2}}
@@ -856,3 +856,5 @@ a,button,.btn,.chip,.tab,.seg,.az,.ovi,.ov-btn,.pick,label.opt,select,summary,[r
 .ddetail{color:var(--muted);overflow-wrap:anywhere}.drow.bad .ddetail{color:#ff8a96}
 @media(max-width:700px){.drow{grid-template-columns:22px minmax(0,1fr)}.drow .ddetail{grid-column:2}}
 .hookbox{margin:6px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px}
+/* links to TMDb / TVDB / fanart.tv under the search tabs (0.10.10) */
+.sitelinks{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:2px 0 12px;font-size:13px}

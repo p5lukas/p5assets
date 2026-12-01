@@ -1197,5 +1197,8 @@
 "neu": "new",
 "alt (wird ersetzt)": "old (will be replaced)",
 "Alt → neu im Import": "Old → new in the import",
-"Ersetzt ein importiertes Bild ein vorhandenes, zeigt der Import-Dialog links das alte und das neue Bild nebeneinander; ein Klick vergrößert beide.": "When an imported picture replaces an existing one, the import dialog shows the old and the new picture side by side on the left; a click enlarges both."
+"Ersetzt ein importiertes Bild ein vorhandenes, zeigt der Import-Dialog links das alte und das neue Bild nebeneinander; ein Klick vergrößert beide.": "When an imported picture replaces an existing one, the import dialog shows the old and the new picture side by side on the left; a click enlarges both.",
+"Auf der Webseite ansehen:": "Open on the website:",
+"Links zu TMDb, TVDB und fanart.tv": "Links to TMDb, TVDB and fanart.tv",
+"In der Online-Suche unter den Reitern und auf den „Bald erscheinend“-Karten gibt es Links zur Seite des Titels bei TMDb, TVDB und fanart.tv.": "In the online search under the tabs and on the “Coming soon” cards there are links to the title’s page on TMDb, TVDB and fanart.tv."
 }

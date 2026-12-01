@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.10 – 2026-12-01
+
+**New**
+- Links to the title’s page on **TMDb, TVDB and fanart.tv** (opened only when you click): in the online search under the provider tabs (“Open on the website:”, also when no API key is set) and on the “Coming soon” cards next to ThePosterDB and MediUX. TMDb opens the poster page (for a season the season’s page); where a number is not known, TMDb and TVDB get a search for the title, fanart.tv only appears with a number
 ## 0.10.9 – 2026-12-01
 
 **New**

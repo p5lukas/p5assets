@@ -968,7 +968,7 @@ function upcomingSlide(e) {
     h("div", { class: "upwhen" + (e.in_days <= 0 ? " now" : "") }, whenText(e.in_days)), dates,
     h("div", { class: "upchips" }, (it.sources || []).map(sr => h("span", { class: "tag" }, sr)), !it.in_plex ? h("span", { class: "tag warn" }, NOT_IN_PLEX()) : null),
     h("div", { class: "uplinks" }, link("ThePosterDB", `https://theposterdb.com/search?term=${enc(term)}&section=${it.type === "movie" ? "movies" : "shows"}`),
-      tmdb ? link("MediUX", `https://mediux.pro/${it.type === "movie" ? "movies" : "shows"}/${tmdb}`) : null)));
+      tmdb ? link("MediUX", `https://mediux.pro/${it.type === "movie" ? "movies" : "shows"}/${tmdb}`) : null, siteLinks(it, slot).map(([text, href]) => link(text, href)))));
 }
 /** Keys: "/" jumps to the search, Esc leaves statistics / logs / diagnosis (and closes dialogs), ← → move the "Coming soon" strip while it is pointed at or focused. */
 function initKeys() {
@@ -1919,6 +1919,18 @@ function modal(title, body, footer) {
   return { close, el: wrap };
 }
 
+/** Links to the pages of a title on TMDb, TVDB and fanart.tv (opened by a click only). Only what the numbers allow; without a number TMDb / TVDB get a search link. */
+function siteLinks(it, slot, tmdbOverride) {
+  const ids = it.ids || {}, tmdb = tmdbOverride || it.tmdb_id || ids.tmdb, tvdb = ids.tvdb, movie = it.type === "movie", enc = encodeURIComponent;
+  const n = slot && slot !== "poster" && /^season-\d+$/.test(slot) ? seasonNum(slot) : null;
+  const out = [];
+  out.push(["TMDb", tmdb ? `https://www.themoviedb.org/${movie ? "movie" : "tv"}/${tmdb}${n != null && !movie ? "/season/" + n : ""}/images/posters` : `https://www.themoviedb.org/search?query=${enc(it.title)}`]);
+  out.push(["TVDB", tvdb ? `https://thetvdb.com/dereferrer/${movie ? "movie" : "series"}/${tvdb}` : `https://thetvdb.com/search?query=${enc(it.title)}`]);
+  if (movie ? tmdb : tvdb) out.push(["fanart.tv", `https://fanart.tv/${movie ? "movie/" + tmdb : "series/" + tvdb}`]);
+  return out;
+}
+const siteLink = ([text, href]) => h("a", { href, target: "_blank", rel: "noopener noreferrer", referrerpolicy: "no-referrer" }, text + " ↗");
+
 async function searchOnline(it, slot, draw, opts = {}) {      // opts.pick(img): choose an image for something else (the poster builder) instead of saving it
   const body = h("div", {}, h("div", { class: "empty" }, h("span", { class: "spin" }), T(" Suche bei TMDb, TVDB und fanart.tv …")));
   const m = modal(opts.heading || `${opts.title ? opts.title + " – " : ""}${it.title} – ${slotLabel(slot, it.type)}`, body);
@@ -1935,6 +1947,13 @@ async function searchOnline(it, slot, draw, opts = {}) {      // opts.pick(img):
   const buildRow = buildOpen || watchBtn ? h("div", { class: "row buildrow" }, h("span", { class: "grow" }), watchBtn, buildOpen ? buildBtn("btn sm", T("Bauen")) : null) : null;
   const byCode = Object.fromEntries(S.langs.map(l => [l.code, l]));
   const langTitle = code => { const l = byCode[code]; const name = !l ? code : code === "xx" ? T("Textless (No Text)") : l.native && l.native !== l.name ? `${l.name} (${l.native})` : l.name; return `${code} • ${name}`; };
+  // links to the sites themselves, right under the tabs (not for collections: they have no page like that)
+  const siteRow = opts.collection ? null : h("div", { class: "sitelinks" });
+  const paintSites = tmdb => fill(siteRow, h("span", { class: "hint", style: "margin:0" }, T("Auf der Webseite ansehen:")), siteLinks(it, slot, tmdb).map(siteLink));
+  if (siteRow) {
+    paintSites();
+    if (!it.tmdb_id && !(it.ids || {}).tmdb && it.id) api(`/items/${it.id}/tmdb-id`).then(r => { if (r.id) paintSites(r.id); }).catch(() => {});
+  }
   try {
     // Several posters can be searched at once (the poster builder: textless posters of a series are often filed under the series poster)
     const scopes = opts.scopes && opts.scopes.length > 1 ? opts.scopes : null, cache = {}, done = {};
@@ -2033,8 +2052,8 @@ async function searchOnline(it, slot, draw, opts = {}) {      // opts.pick(img):
         list.length || kindLoading.has(kind) ? null : h("div", { class: "empty" }, kind === "poster" ? T("Keine Poster gefunden.") : T("Keine Bilder gefunden."),
           buildOpen ? h("div", { style: "margin-top:12px" }, T("Nichts Passendes?"), " ", buildBtn("btn sm primary", T("Bauen"))) : null));
     }
-    fill(body, buildRow, kindBar, scopes ? scopeBar : null, tabs, content); render();
-  } catch (e) { fill(body, buildRow, h("div", { class: "status bad" }, e.message), [h("h4", { style: "margin:18px 0 0;color:var(--accent)" }, T("ThePosterDB")), posterDbPanel(opts.collection || it, slot, draw, () => m.close(), opts.pick)]); }
+    fill(body, buildRow, kindBar, scopes ? scopeBar : null, tabs, siteRow, content); render();
+  } catch (e) { fill(body, buildRow, h("div", { class: "status bad" }, e.message), siteRow, [h("h4", { style: "margin:18px 0 0;color:var(--accent)" }, T("ThePosterDB")), posterDbPanel(opts.collection || it, slot, draw, () => m.close(), opts.pick)]); }
 }
 
 /* ------------------------------------------------------------- Plex --- */
