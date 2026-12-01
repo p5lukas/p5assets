@@ -1191,5 +1191,11 @@
 "Ausgeschrieben": "Spelled out",
 "Ziffern": "Digits",
 "Staffeltext mit Ziffern": "Season text with digits",
-"Im Poster-Builder kannst du den Staffeltext ausgeschrieben („Season One“) oder mit Ziffern („Season 01“) schreiben lassen. Von Hand geänderte Texte bleiben.": "In the poster builder you can have the season text written spelled out (“Season One”) or with digits (“Season 01”). Texts you changed by hand stay."
+"Im Poster-Builder kannst du den Staffeltext ausgeschrieben („Season One“) oder mit Ziffern („Season 01“) schreiben lassen. Von Hand geänderte Texte bleiben.": "In the poster builder you can have the season text written spelled out (“Season One”) or with digits (“Season 01”). Texts you changed by hand stay.",
+"Altes und neues Bild groß ansehen": "View old and new picture large",
+"alt": "old",
+"neu": "new",
+"alt (wird ersetzt)": "old (will be replaced)",
+"Alt → neu im Import": "Old → new in the import",
+"Ersetzt ein importiertes Bild ein vorhandenes, zeigt der Import-Dialog links das alte und das neue Bild nebeneinander; ein Klick vergrößert beide.": "When an imported picture replaces an existing one, the import dialog shows the old and the new picture side by side on the left; a click enlarges both."
 }

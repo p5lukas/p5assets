@@ -138,8 +138,12 @@ details.more-seasons .slots{padding:6px 0 20px}
 @media(max-width:760px){.lbox{flex-direction:column}.lbox img{max-width:100%}}
 
 /* import table */
-.imp{display:grid;grid-template-columns:54px 1fr 1.3fr 150px 30px;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.imp{display:grid;grid-template-columns:auto 1fr 1.3fr 150px 30px;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .imp img{width:54px;height:80px;object-fit:cover;border-radius:4px;background:var(--panel2)}
+.impic{display:flex;align-items:center;gap:6px}.impic figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:2px}
+.impic figcaption{font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.impic .arr{color:var(--accent);font-size:16px;align-self:center;margin-top:-10px}
+.impic.pair{cursor:zoom-in;padding:3px 6px;border:1px dashed var(--line);border-radius:6px}.impic.pair:hover,.impic.pair:focus-visible{border-color:var(--accent)}.impic img.was{opacity:.75;filter:saturate(.7)}
+.impcmp{display:flex;gap:18px;justify-content:center;flex-wrap:wrap}.impcmp figure{margin:0;text-align:center;flex:0 1 46%;min-width:0}.impcmp img{max-width:100%;max-height:68vh;border-radius:6px;border:1px solid var(--line)}.impcmp figcaption{margin-top:6px;font-size:12px;color:var(--muted)}
 .imp .fn{font-size:12px;color:var(--muted);word-break:break-all}
 .imp.skip{opacity:.4}
 .imp input[type=checkbox]{accent-color:var(--accent);width:18px;height:18px}
@@ -198,7 +202,7 @@ details.more-seasons .slots{padding:6px 0 20px}
 @keyframes wfplanet{0%,30%{transform:translate(-50%,-50%) scale(.04);opacity:0}78%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-50%) scale(1.5);opacity:0}}
 
 @media(max-width:760px){
-  .imp{grid-template-columns:54px 1fr 30px}.imp .c3,.imp .c4{grid-column:2/4}
+  .imp{grid-template-columns:auto 1fr 30px}.impic img{width:44px;height:66px}.imp .c3,.imp .c4{grid-column:2/4}
   main{padding:14px}.assign{grid-template-columns:1fr}
 }
 @media(prefers-reduced-motion:reduce){.rain,.worldfx{animation-duration:.01s}.logo u{animation:none}}

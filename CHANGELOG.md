@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.9 – 2026-12-01
+
+**New**
+- Import dialog (“N images recognized”): when a file replaces an existing asset, the row shows **old → new** side by side (small labels “old” / “new”); a click opens both large next to each other. Only existing assets count (a Plex preview is not replaced). Works for films, series and seasons, collection posters, and in the poster builder (the old picture is the background that is set now)
 ## 0.10.8 – 2026-11-30
 
 **New**

@@ -346,7 +346,7 @@ function makeBuilder(opts) {
   };
   // A set (ZIP, folder, several pictures): the review dialog assigns the files to the tiles; they become the backgrounds, nothing is saved yet
   const tileOfRow = r => col ? (r.collection_id ? "__col" : r.item_id) : r.slot;
-  const setBuilder = { hasBg: r => !!(P[tileOfRow(r)] && P[tileOfRow(r)].bg), apply: async (sid, rows) => {
+  const setBuilder = { hasBg: r => !!(P[tileOfRow(r)] && P[tileOfRow(r)].bg), oldUrl: r => { const b = P[tileOfRow(r)] && P[tileOfRow(r)].bg; return b ? proxied(b.preview || b.url) : null; }, apply: async (sid, rows) => {
     let n = 0;
     for (const r of rows) {
       const key = tileOfRow(r);

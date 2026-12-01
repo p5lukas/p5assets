@@ -2396,7 +2396,11 @@ function checkSet(t, rows) {
   return { ok: !missing.length && !posterMissing && !dups.length, dups: dups.length, lines };
 }
 
-/** bo (the poster builder): { apply(sid, rows), hasBg(row) } – the pictures become backgrounds of builder tiles instead of Kometa assets. */
+/** bo (the poster builder): { apply(sid, rows), hasBg(row), oldUrl(row) } – the pictures become backgrounds of builder tiles instead of Kometa assets. */
+/** Old and new picture of an import row side by side, large. */
+function importCompare(oldSrc, newSrc, name) {
+  modal(name, h("div", { class: "impcmp" }, h("figure", {}, h("img", { src: oldSrc, alt: "" }), h("figcaption", {}, T("alt (wird ersetzt)"))), h("figure", {}, h("img", { src: newSrc, alt: "" }), h("figcaption", {}, T("neu")))));
+}
 function reviewImport(res, onDone, fixed, bo) {
   const rows = res.entries.map(e => ({ ...e, use: !!(e.item_id || e.collection_id) && e.kind !== "ignore" }));
   const colInfo = { ...(res.collections || {}) };          // collections some file is assigned to: { id, title, total, poster: { folder, exists } }
@@ -2469,8 +2473,19 @@ function reviewImport(res, onDone, fixed, bo) {
     if (r.collection && !r.item_id && !r.collection_id) pills.push(h("span", { class: "pill warn", title: T("Der Dateiname deutet auf ein Collection-/Sammlungs-Poster hin – bitte selbst einen Titel wählen oder das Bild nicht übernehmen") }, T("vermutlich Collection-Poster")));
     if (r.use && assigned(r) && dups[keyOf(r)] > 1) pills.push(h("span", { class: "pill bad", title: T("Mehrere Dateien für dieselbe Kachel – nur die letzte bleibt") }, T("doppelt belegt")));
     if (r.autoSkipped && !r.use) pills.push(h("span", { class: "pill warn", title: T("Für diese Kachel gibt es eine Datei, die genau „Titel (Jahr)“ heißt – sie wurde bevorzugt") }, T("abgewählt: genauer Treffer vorhanden")));
+    // what the file replaces: only an existing asset counts (a Plex preview is not replaced); for builder tiles the background that is set now
+    const enc = encodeURIComponent, newSrc = `/api/import/${res.session}/${r.id}`;
+    let old = null;
+    if (r.use && bo) { const u = bo.oldUrl && bo.oldUrl(r); if (u) old = { thumb: u, full: u }; }
+    else if (r.use && ci && ci.poster && ci.poster.exists) old = { thumb: `/api/collection-poster?id=${enc(r.collection_id)}&thumb=1`, full: `/api/collection-poster?id=${enc(r.collection_id)}` };
+    else if (r.use && t && t.slots[r.slot] && t.slots[r.slot].exists) { const sl = t.slots[r.slot], v = sl.ver || sl.mtime || ""; old = { thumb: `/api/thumb/${t.id}/${r.slot}?v=${v}`, full: `/api/asset/${t.id}/${r.slot}?v=${v}` }; }
+    const pic = old
+      ? h("div", { class: "impic pair", role: "button", tabindex: 0, title: T("Altes und neues Bild groß ansehen"), onclick: () => importCompare(old.full, newSrc, r.name), onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); importCompare(old.full, newSrc, r.name); } } },
+        h("figure", {}, h("img", { class: "was", src: old.thumb, loading: "lazy", alt: "" }), h("figcaption", {}, T("alt"))), h("span", { class: "arr", "aria-hidden": "true" }, "→"),
+        h("figure", {}, h("img", { src: newSrc, loading: "lazy", alt: "" }), h("figcaption", {}, T("neu"))))
+      : h("div", { class: "impic" }, h("img", { src: newSrc, loading: "lazy", alt: "" }));
     return h("div", { class: "imp" + (r.use ? "" : " skip") },
-      h("img", { src: `/api/import/${res.session}/${r.id}`, loading: "lazy" }),
+      pic,
       h("div", { class: "fn" }, r.name, r.kind === "ignore" ? h("div", {}, h("span", { class: "pill bad" }, T("Hintergrund/Banner – ignoriert"))) : null),
       fixed && r.item_id
         ? h("div", { class: "c3 fixedtitle" }, h("b", {}, fixed.title + (fixed.year ? ` (${fixed.year})` : "")), h("span", { class: "pill ok" }, T("diese Serie")), pills)
