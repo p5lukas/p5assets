@@ -1202,5 +1202,7 @@
 "Links zu TMDb, TVDB und fanart.tv": "Links to TMDb, TVDB and fanart.tv",
 "In der Online-Suche unter den Reitern und auf den „Bald erscheinend“-Karten gibt es Links zur Seite des Titels bei TMDb, TVDB und fanart.tv.": "In the online search under the tabs and on the “Coming soon” cards there are links to the title’s page on TMDb, TVDB and fanart.tv.",
 "Sicherheits-Update": "Security update",
-"Die Bildbibliothek Pillow wurde auf Version 13 aktualisiert (bekannte Sicherheitslücken), die Einstellungsdatei ist nur noch für p5assets lesbar, und ein paar Kleinigkeiten wurden behoben (Zahlenfelder, Diagnose).": "The image library Pillow was updated to version 13 (known security holes), the settings file can only be read by p5assets now, and a few small things were fixed (number fields, diagnosis)."
+"Die Bildbibliothek Pillow wurde auf Version 13 aktualisiert (bekannte Sicherheitslücken), die Einstellungsdatei ist nur noch für p5assets lesbar, und ein paar Kleinigkeiten wurden behoben (Zahlenfelder, Diagnose).": "The image library Pillow was updated to version 13 (known security holes), the settings file can only be read by p5assets now, and a few small things were fixed (number fields, diagnosis).",
+"Version 0.11": "Version 0.11",
+"Statistikseite, einstellbare „Bald erscheinend“-Leiste, Webhook für Sonarr/Radarr, Diagnose, Sicherung, Staffeltext mit Ziffern, alt → neu im Import und Links zu TMDb, TVDB und fanart.tv. Dazu ein Sicherheits-Update (Pillow 13).": "Statistics page, an adjustable “Coming soon” strip, a webhook for Sonarr/Radarr, diagnosis, backup, season text with digits, old → new in the import and links to TMDb, TVDB and fanart.tv. Plus a security update (Pillow 13)."
 }

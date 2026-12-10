@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>p5assets</Name>
-  <Repository>ghcr.io/p5lukas/p5assets:dev</Repository>
+  <Repository>ghcr.io/p5lukas/p5assets:latest</Repository>
   <Registry>https://github.com/p5lukas/p5assets/pkgs/container/p5assets</Registry>
   <Network>bridge</Network>
   <MyIP/>
@@ -12,8 +12,8 @@
   <Overview>Compares your Plex libraries (and optionally Sonarr/Radarr) with your Kometa assets folders and shows missing posters and season posters (poster, Season00, Season01 …). Supports several worlds (e.g. HD and 4K), each with its own assets folder. Drag &amp; drop single images, whole folders or ZIPs, and p5assets names the files the way Kometa expects. Also includes guided setup, online search (TMDb, TVDB, fanart.tv), a trash with undo, a check for weak posters, notifications via Discord, Telegram or ntfy, and an optional login.</Overview>
   <Category>MediaApp:Other Tools:</Category>
   <WebUI>http://[IP]:[PORT:8080]/</WebUI>
-  <TemplateURL>https://raw.githubusercontent.com/p5lukas/p5assets/dev/unraid/p5assets.xml</TemplateURL>
-  <Icon>https://raw.githubusercontent.com/p5lukas/p5assets/dev/unraid/icon.png</Icon>
+  <TemplateURL>https://raw.githubusercontent.com/p5lukas/p5assets/main/unraid/p5assets.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/p5lukas/p5assets/main/unraid/icon.png</Icon>
   <ExtraParams/>
   <PostArgs/>
   <CPUset/>

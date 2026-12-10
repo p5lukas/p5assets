@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0 – 2026-12-10
+
+Release of the 0.10.x series: everything since 0.10.0 (statistics page, “Coming soon” strip, webhook, diagnosis, backup, builder season text, old → new in the import, site links), checked once more for security, design and code. The image tags change: the compose file and the Unraid template now use `:latest` (branch `main`); `:dev` stays for testing.
+
+**Changed**
+- Compose file, Unraid template and README point to `:latest` and to the `main` branch (template and icon address)
+- README (English and German): status badge, “New in 0.11” notice, image tags
+
 ## 0.10.11 – 2026-12-10
 
 **Security**

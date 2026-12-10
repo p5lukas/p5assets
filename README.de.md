@@ -13,7 +13,7 @@ Ein schlanker Docker-Container im Matrix-Look. Er vergleicht deine Bibliotheken 
 
 ![Docker](https://img.shields.io/badge/Docker-ghcr.io%2Fp5lukas%2Fp5assets-00ff5a?logo=docker&logoColor=white&labelColor=0a1a0f)
 ![Unraid](https://img.shields.io/badge/Unraid-Template-00ff5a?labelColor=0a1a0f)
-![Status](https://img.shields.io/badge/Status-Beta%20(%3Adev)-ffcc00?labelColor=0a1a0f)
+![Status](https://img.shields.io/badge/Status-0.11-00ff5a?labelColor=0a1a0f)
 
 <img src="docs/images/dashboard.png" alt="Dashboard" width="900">
 
@@ -21,6 +21,8 @@ Ein schlanker Docker-Container im Matrix-Look. Er vergleicht deine Bibliotheken 
 
 </div>
 
+> **Neu in 0.11:** eine **Statistikseite**, eine **„Bald erscheinend“-Leiste** mit einstellbarer Größe, ein **Webhook**, mit dem Sonarr/Radarr einen Scan auslösen, eine **Diagnoseseite**, **Sicherung und Wiederherstellung** der Einstellungen, Staffeltext im Builder ausgeschrieben oder mit Ziffern, **alt → neu** im Import-Dialog und Links zu TMDb, TVDB und fanart.tv.
+>
 > **Neu in 0.10:** ein **Verlauf** mit Wiederherstellen, **Später suchen** für Textless-Poster, **Plex-Poster** als Quelle, ganze **Sets (ZIP, Ordner) im Poster-Builder**, eine schmale **Symbolleiste** auf jedem Poster, klare **Ablege-Ziele** und ein schnellerer, leichterer Start (komprimierte Seiten und Listen, zwischengespeicherte Statistik).
 
 ## Funktionen
@@ -181,7 +183,7 @@ Ausgangsstand fest. Du richtest die Benachrichtigungen bei der Einrichtung ein (
 ```yaml
 services:
   p5assets:
-    image: ghcr.io/p5lukas/p5assets:dev
+    image: ghcr.io/p5lukas/p5assets:latest
     ports: ["8484:8080"]
     environment: { PUID: 99, PGID: 100, UMASK: "002", TZ: Europe/Berlin }
     volumes:
@@ -200,7 +202,7 @@ Aus dem Quellcode: `docker compose up -d --build`.
 1. Bring das Template **und das Icon** auf den Server. Am einfachsten geht das über die Netzwerkfreigabe (klappt auch bei einem privaten Repo):
    `unraid/p5assets.xml` → `\\<Unraid-IP>\flash\config\plugins\dockerMan\templates-user\my-p5assets.xml`
    (Alternativ bei einem öffentlichen Repo per Terminal:
-   `wget -O /boot/config/plugins/dockerMan/templates-user/my-p5assets.xml https://raw.githubusercontent.com/p5lukas/p5assets/dev/unraid/p5assets.xml`)
+   `wget -O /boot/config/plugins/dockerMan/templates-user/my-p5assets.xml https://raw.githubusercontent.com/p5lukas/p5assets/main/unraid/p5assets.xml`)
 2. *Docker → Add Container* → unter *User templates* das Template **p5assets** wählen.
 3. Pfade setzen: **Config** (z. B. `/mnt/user/appdata/p5assets`), **Assets 1** (dein Kometa-`asset_directory`),
    bei Bedarf **Assets 2** (z. B. 4K). Nicht benötigte Assets-Pfade lässt du leer.
@@ -210,14 +212,12 @@ Aus dem Quellcode: `docker compose up -d --build`.
 ### Image-Tags
 | Tag | Quelle | Zweck |
 |---|---|---|
+| `:latest` | Branch `main` | stabil (Template und Compose-Datei nutzen diesen Tag) |
 | `:dev` | Branch `dev` | Neues testen |
-| `:latest` | Branch `main` | stabil |
-| `:0.7.0` | Git-Tag `v0.7.0` | feste Version (aktuell `0.7.0`, `1.0.0` erst bei ausgereiftem Stand) |
+| `:0.11.0` | Git-Tag `v0.11.0` | feste Version |
 | `:sha-…` | jeder Build | Fehlersuche |
 
-Solange p5assets in Entwicklung ist, nutzen Template und Compose-Datei `:dev`. Sobald alles stabil läuft,
-stellen beide auf `:latest` (Branch `main`) um: Ändere dann im Container-Formular das Feld *Repository* auf
-`ghcr.io/p5lukas/p5assets:latest`.
+Template und Compose-Datei nutzen `:latest` (Branch `main`). Neueste Funktionen testest du, indem du im Container-Formular das Feld *Repository* auf `ghcr.io/p5lukas/p5assets:dev` stellst; für eine feste Version nimmst du einen Versions-Tag wie `ghcr.io/p5lukas/p5assets:0.11.0`.
 
 > Ist das GHCR-Paket privat, braucht Unraid einen Login: `docker login ghcr.io -u p5lukas` mit einem Token, das **nur** `read:packages` darf.
 

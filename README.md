@@ -13,7 +13,7 @@ A small Docker container with a Matrix look. It compares your libraries with you
 
 ![Docker](https://img.shields.io/badge/Docker-ghcr.io%2Fp5lukas%2Fp5assets-00ff5a?logo=docker&logoColor=white&labelColor=0a1a0f)
 ![Unraid](https://img.shields.io/badge/Unraid-Template-00ff5a?labelColor=0a1a0f)
-![Status](https://img.shields.io/badge/Status-Beta%20(%3Adev)-ffcc00?labelColor=0a1a0f)
+![Status](https://img.shields.io/badge/Status-0.11-00ff5a?labelColor=0a1a0f)
 
 <img src="docs/images/dashboard.png" alt="p5assets dashboard with poster grid, tabs and coverage statistics" width="900">
 
@@ -21,6 +21,8 @@ A small Docker container with a Matrix look. It compares your libraries with you
 
 </div>
 
+> **New in 0.11:** a **statistics page**, a **“Coming soon” strip** you can size yourself, a **webhook** so Sonarr/Radarr start a scan, a **diagnosis page**, **backup and restore** of your settings, season text spelled out or with digits in the builder, **old → new** in the import dialog, and links to TMDb, TVDB and fanart.tv.
+>
 > **New in 0.10:** a **history** with restore, **Search later** for textless posters, **Plex posters** as a source, whole **sets (ZIP, folders) in the poster builder**, a slim **icon bar** on every poster, clear **drop targets**, and a faster, lighter start (compressed pages and lists, cached statistics).
 
 ## Features
@@ -176,7 +178,7 @@ The first scan only records the starting point. Set this up during onboarding (o
 ```yaml
 services:
   p5assets:
-    image: ghcr.io/p5lukas/p5assets:dev
+    image: ghcr.io/p5lukas/p5assets:latest
     ports: ["8484:8080"]
     environment: { PUID: 99, PGID: 100, UMASK: "002", TZ: Europe/Berlin }
     volumes:
@@ -193,7 +195,7 @@ To build from source instead: `docker compose up -d --build` (with `build: .` in
 
 ## Unraid
 1. Copy the template to your server, for example from the Unraid terminal:
-   `wget -O /boot/config/plugins/dockerMan/templates-user/my-p5assets.xml https://raw.githubusercontent.com/p5lukas/p5assets/dev/unraid/p5assets.xml`
+   `wget -O /boot/config/plugins/dockerMan/templates-user/my-p5assets.xml https://raw.githubusercontent.com/p5lukas/p5assets/main/unraid/p5assets.xml`
    (or copy `unraid/p5assets.xml` over the network share to `\\<Unraid-IP>\flash\config\plugins\dockerMan\templates-user\my-p5assets.xml`).
 2. Go to *Docker → Add Container* and pick **p5assets** under *User templates*.
 3. Set the paths: **Config** (e.g. `/mnt/user/appdata/p5assets`), **Assets 1** (your Kometa `asset_directory`) and, if needed, **Assets 2** (e.g. 4K). **Assets 3** is under the advanced settings. Leave unused assets paths empty.
@@ -205,12 +207,12 @@ Files are written as `PUID=99` / `PGID=100` (nobody/users). To update, use *Forc
 ### Image tags
 | Tag | Source | Purpose |
 |---|---|---|
+| `:latest` | branch `main` | stable (the template and compose file use this) |
 | `:dev` | branch `dev` | newest features, for testing |
-| `:latest` | branch `main` | stable |
-| `:0.7.0` | Git tag `v0.7.0` | pinned version (e.g. `0.7.0`; `1.0.0` once the project is mature) |
+| `:0.11.0` | Git tag `v0.11.0` | pinned version |
 | `:sha-…` | every build | troubleshooting |
 
-While p5assets is in development, the template and compose file use `:dev`. Once it is stable, they will switch to `:latest` (branch `main`). To switch yourself, set the *Repository* field in the container settings to `ghcr.io/p5lukas/p5assets:latest`.
+The template and the compose file use `:latest` (branch `main`). To try the newest features, set the *Repository* field in the container settings to `ghcr.io/p5lukas/p5assets:dev`; to stay on one version, use a version tag such as `ghcr.io/p5lukas/p5assets:0.11.0`.
 
 > If the GHCR package is private, Unraid needs to log in: `docker login ghcr.io -u p5lukas` with a token that has **only** the `read:packages` scope.
 

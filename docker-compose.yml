@@ -1,6 +1,6 @@
 services:
   p5assets:
-    image: ghcr.io/p5lukas/p5assets:dev
+    image: ghcr.io/p5lukas/p5assets:latest
     # or build from source: build: .
     container_name: p5assets
     restart: unless-stopped
