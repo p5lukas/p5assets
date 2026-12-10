@@ -1200,5 +1200,7 @@
 "Ersetzt ein importiertes Bild ein vorhandenes, zeigt der Import-Dialog links das alte und das neue Bild nebeneinander; ein Klick vergrößert beide.": "When an imported picture replaces an existing one, the import dialog shows the old and the new picture side by side on the left; a click enlarges both.",
 "Auf der Webseite ansehen:": "Open on the website:",
 "Links zu TMDb, TVDB und fanart.tv": "Links to TMDb, TVDB and fanart.tv",
-"In der Online-Suche unter den Reitern und auf den „Bald erscheinend“-Karten gibt es Links zur Seite des Titels bei TMDb, TVDB und fanart.tv.": "In the online search under the tabs and on the “Coming soon” cards there are links to the title’s page on TMDb, TVDB and fanart.tv."
+"In der Online-Suche unter den Reitern und auf den „Bald erscheinend“-Karten gibt es Links zur Seite des Titels bei TMDb, TVDB und fanart.tv.": "In the online search under the tabs and on the “Coming soon” cards there are links to the title’s page on TMDb, TVDB and fanart.tv.",
+"Sicherheits-Update": "Security update",
+"Die Bildbibliothek Pillow wurde auf Version 13 aktualisiert (bekannte Sicherheitslücken), die Einstellungsdatei ist nur noch für p5assets lesbar, und ein paar Kleinigkeiten wurden behoben (Zahlenfelder, Diagnose).": "The image library Pillow was updated to version 13 (known security holes), the settings file can only be read by p5assets now, and a few small things were fixed (number fields, diagnosis)."
 }

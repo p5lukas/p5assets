@@ -1663,8 +1663,8 @@ async def import_files(request: Request):
 async def import_preview(sid: str, fid: str):
     try:
         data = uploads.staged_bytes(sid, fid)
-    except FileNotFoundError:
-        raise HTTPException(404)
+    except (FileNotFoundError, OSError):
+        raise HTTPException(404) from None
     return Response(data, media_type="image/*", headers={"Cache-Control": "private, max-age=3600"})
 
 

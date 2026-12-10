@@ -1,17 +1,35 @@
 # Changelog
 
+## 0.10.11 – 2026-12-10
+
+**Security**
+- **Pillow 13.0.0** instead of 12.3.0: the pinned version had known security holes (42 reports); Pillow reads every image you upload or download
+
+**Fixed**
+- Settings → Libraries: the number fields (“How many days ahead”, “At most this many titles”) had the grey browser look; they match the other fields now
+- The diagnosis page no longer fails when a Sonarr/Radarr entry in the settings is incomplete (it shows “not set up”)
+- A very long file name in the import preview gives “not found” instead of a server error
+
+**Changed**
+- `config.json` (Plex token, API keys) is now readable by the app’s user only (mode 600), also for an existing file after the next save
+- README (English and German): the webhook works without a login and its key is in the address; a restore keeps the keys that are already set
+- CHANGELOG: blank line before each version heading
+
 ## 0.10.10 – 2026-12-01
 
 **New**
 - Links to the title’s page on **TMDb, TVDB and fanart.tv** (opened only when you click): in the online search under the provider tabs (“Open on the website:”, also when no API key is set) and on the “Coming soon” cards next to ThePosterDB and MediUX. TMDb opens the poster page (for a season the season’s page); where a number is not known, TMDb and TVDB get a search for the title, fanart.tv only appears with a number
+
 ## 0.10.9 – 2026-12-01
 
 **New**
 - Import dialog (“N images recognized”): when a file replaces an existing asset, the row shows **old → new** side by side (small labels “old” / “new”); a click opens both large next to each other. Only existing assets count (a Plex preview is not replaced). Works for films, series and seasons, collection posters, and in the poster builder (the old picture is the background that is set now)
+
 ## 0.10.8 – 2026-11-30
 
 **New**
 - Poster builder, season text: choose the spelling, **spelled out** (“Season One”, default) or **digits** (“Season 01” … “Season 10”). It applies to all season posters at once, is kept in the saved look and in presets, and a text you typed by hand stays as it is
+
 ## 0.10.7 – 2026-11-30
 
 **New**
@@ -21,10 +39,12 @@
 - **Keys:** “/” jumps to the search, Esc leaves statistics, logs and diagnosis and closes dialogs, ← → move the “Coming soon” strip while you point at it
 - Statistics: “Save as CSV”
 - A **browser test** in the build (phone, tablet, desktop, German and English): opens the main pages, fails on JavaScript errors, server errors and sideways scrolling. It does not test Safari/iOS
+
 ## 0.10.6 – 2026-11-28
 
 **Changed**
 - “Last scanned” is visible again: next to the scan button in the header as “5 min ago” (tooltip: exact date and time, updates every minute; hidden on narrow screens), and still in the footer
+
 ## 0.10.5 – 2026-11-27
 
 **New**
@@ -36,6 +56,7 @@
 
 **Changed**
 - The arrow buttons of the strip are redesigned: rounded squares with real arrow icons, accent border and glow on hover, larger on touch screens
+
 ## 0.10.4 – 2026-11-27
 
 **New**
@@ -43,6 +64,7 @@
 
 **Changed**
 - Series dates in the “Coming soon” cards, the preview and the builder now read “Streaming” (was “Airing”) and use the same symbol everywhere
+
 ## 0.10.3 – 2026-11-27
 
 **New**

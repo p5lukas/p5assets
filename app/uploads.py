@@ -195,10 +195,10 @@ def _store(base: Path, rel: str, data: bytes) -> dict:
 def staged_bytes(sid: str, fid: str) -> bytes:
     if not fid.isalnum():
         raise ValueError(tr("Ungültige Datei"))
-    p = _session_dir(sid) / f"{fid}.bin"
-    if not p.is_file():
-        raise FileNotFoundError(fid)
-    return p.read_bytes()
+    try:
+        return (_session_dir(sid) / f"{fid}.bin").read_bytes()
+    except OSError as e:                  # also a name that is too long for the file system
+        raise FileNotFoundError(fid) from e
 
 
 def drop_session(sid: str) -> None:

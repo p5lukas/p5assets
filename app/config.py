@@ -144,7 +144,9 @@ def save(cfg: dict) -> None:
     with _lock:
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)
         tmp = CONFIG_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), "utf-8")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)      # holds the Plex token and API keys: only the app's user may read it
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(cfg, indent=2, ensure_ascii=False))
         tmp.replace(CONFIG_FILE)
         _config = copy.deepcopy(cfg)
 

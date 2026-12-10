@@ -129,7 +129,7 @@ The chart symbol in the header opens a page with a ring of where your posters co
 ### Webhook, diagnosis, backup, keys
 - **Webhook:** under Settings → Libraries you can let Sonarr/Radarr start a scan. Copy the address shown there into Sonarr/Radarr (Settings → Connect → + → Webhook, method POST, on import and on add). New titles then show up at once; many messages in a row lead to one scan. The key is part of the address, so do not share it.
 - **Diagnosis:** the link “Diagnosis” in the footer checks Plex, Sonarr/Radarr, the image sources, the assets folders (writable, free space), the last scan and folders that belong to no title. Nothing is changed.
-- **Backup:** Settings → Libraries → “Download backup” saves settings, presets, saved looks and “Search later” as a ZIP (without API keys and tokens); “Restore backup” puts it back.
+- **Backup:** Settings → Libraries → “Download backup” saves settings, presets, saved looks and “Search later” as a ZIP (without API keys and tokens); “Restore backup” puts it back and keeps the API keys that are already set.
 - **Keys:** `/` jumps to the search, `Esc` leaves statistics, logs and diagnosis and closes dialogs, `←` `→` move the “Coming soon” strip while you point at it.
 
 <img src="docs/images/diagnosis.png" alt="Diagnosis page" width="560">
@@ -248,6 +248,7 @@ The password is stored only as a scrypt hash in `/config/auth.json`. You can sta
 ## Security
 - Without login, anyone on your network can use p5assets. Do not expose it directly to the internet (no port forwarding). Use a VPN (e.g. WireGuard or Tailscale) or a reverse proxy with `https://`, so passwords and sessions are encrypted.
 - The Plex token, API keys and notification credentials are stored in `/config/config.json` and are never written to the log.
+- The Sonarr/Radarr webhook works without a login (they cannot sign in); its secret key is part of the address, so do not share it. You can switch it off or create a new key under Settings → Libraries.
 - Connections to Plex, Sonarr and Radarr accept self-signed certificates (common with `https://` on a LAN). Online search and notifications use normal certificate verification.
 
 ## License

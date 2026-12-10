@@ -131,7 +131,7 @@ Das Diagramm-Symbol in der Kopfzeile öffnet eine Seite mit einem Ring „Woher 
 ### Webhook, Diagnose, Sicherung, Tasten
 - **Webhook:** unter Einstellungen → Bibliotheken kannst du Sonarr/Radarr einen Scan auslösen lassen. Die dort angezeigte Adresse trägst du in Sonarr/Radarr ein (Einstellungen → Verbinden → + → Webhook, Methode POST, beim Import und beim Hinzufügen). Neue Titel erscheinen dann sofort; mehrere Meldungen kurz hintereinander ergeben einen Scan. Der Schlüssel steckt in der Adresse, gib sie nicht weiter.
 - **Diagnose:** der Link „Diagnose“ in der Fußzeile prüft Plex, Sonarr/Radarr, die Bildquellen, die Assets-Ordner (beschreibbar, freier Platz), den letzten Scan und Ordner, die zu keinem Titel gehören. Es wird nichts verändert.
-- **Sicherung:** Einstellungen → Bibliotheken → „Sicherung herunterladen“ speichert Einstellungen, Vorlagen, gespeicherte Looks und „Später suchen“ als ZIP (ohne API-Schlüssel und Tokens); „Sicherung einspielen“ stellt sie wieder her.
+- **Sicherung:** Einstellungen → Bibliotheken → „Sicherung herunterladen“ speichert Einstellungen, Vorlagen, gespeicherte Looks und „Später suchen“ als ZIP (ohne API-Schlüssel und Tokens); „Sicherung einspielen“ stellt sie wieder her und behält die bereits eingetragenen API-Schlüssel.
 - **Tasten:** `/` springt zur Suche, `Esc` verlässt Statistik, Logs und Diagnose und schließt Dialoge, `←` `→` blättern „Bald erscheinend“, solange du darauf zeigst.
 
 <img src="docs/images/diagnosis.png" alt="Diagnoseseite" width="560">
@@ -259,6 +259,7 @@ Ohne eingeschaltete Anmeldung kann jeder im Netzwerk p5assets bedienen – betre
 Greifst du über das Internet zu, nutz zusätzlich `https://` (Reverse Proxy), damit Passwort und Sitzung verschlüsselt übertragen werden.
 Tipp: p5assets gehört nicht direkt ins offene Internet (keine Portfreigabe am Router). Besser erreichst du es per VPN (z. B. WireGuard/Tailscale) oder hinter einem Reverse Proxy mit `https://`.
 Plex-Token, API-Keys und Zugangsdaten für Benachrichtigungen liegen in `/config/config.json` und werden nie ins Log geschrieben.
+Der Webhook für Sonarr/Radarr funktioniert ohne Anmeldung (sie können sich nicht anmelden); sein geheimer Schlüssel steckt in der Adresse, gib sie also nicht weiter. Ausschalten oder neuen Schlüssel erzeugen kannst du unter Einstellungen → Bibliotheken.
 Verbindungen zu Plex, Sonarr und Radarr im Heimnetz akzeptieren selbstsignierte Zertifikate (üblich bei `https://` im LAN); die Online-Suche und Benachrichtigungen ins Internet nutzen die normale Zertifikatsprüfung.
 
 Die Tests (`pytest`) laufen in der GitHub Action vor jedem Image-Build.

@@ -72,7 +72,10 @@ async def run(orphans) -> list[dict]:
     else:
         tasks.append(asyncio.sleep(0, _entry("connections", "Plex", "off", tr("nicht eingerichtet"))))
     for a in cfg["arr"]:
-        tasks.append(_guard("connections", a["name"], arrmod.test(a["kind"], a["url"], a["api_key"]), lambda r: f"{r.get('app', '')} {r.get('version', '')}".strip()))
+        if not (a.get("kind") and a.get("url") and a.get("api_key")):
+            tasks.append(asyncio.sleep(0, _entry("connections", a.get("name") or a.get("kind") or "Sonarr/Radarr", "off", tr("nicht eingerichtet"))))
+            continue
+        tasks.append(_guard("connections", a.get("name") or a["kind"], arrmod.test(a["kind"], a["url"], a["api_key"]), lambda r: f"{r.get('app', '')} {r.get('version', '')}".strip()))
     apis = cfg["apis"]
     for name, label, fn in (("tmdb", "TMDb", lambda k: providers.tmdb_test(k)), ("tvdb", "TVDB", lambda k: providers.tvdb_test(k, apis.get("tvdb_pin", ""))),
                             ("fanart", "fanart.tv", lambda k: providers.fanart_test(k))):
