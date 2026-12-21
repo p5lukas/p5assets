@@ -86,6 +86,7 @@ main{max-width:1500px;margin:auto;padding:22px}
 .badge{position:absolute;top:8px;left:8px;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;background:#000c;backdrop-filter:blur(6px);border:1px solid var(--line)}
 .badge.bad{background:#7f1d2acc;color:#fff;border-color:#ff4d5e}.badge.ok{background:hsl(var(--h) var(--sat) 10% / .85);color:var(--accent);border-color:var(--accent)}.badge.warn{background:#5c4300cc;color:var(--warn);border-color:var(--warn)}
 .badge.r{left:auto;right:8px}
+.card .s.also{font-style:italic;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card .t{margin-top:8px;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card .s{color:var(--muted);font-size:12px}
 .card.dropping .poster,.slot.dropping .poster{outline:2px solid var(--accent);outline-offset:2px;box-shadow:0 0 28px var(--glow)}

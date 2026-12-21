@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import re
 import time
 from collections import Counter
 from pathlib import Path
@@ -237,9 +238,28 @@ def _merge(plex_items: list[dict], arr_items: list[dict]) -> list[dict]:
 def _prep(it: dict) -> None:
     """Search helpers computed once per title, so typing in the search box does not normalise thousands of titles."""
     it["_nt"] = kometa.normalize(it["title"])
-    it["_fl"] = (it["folder"] or "").casefold()
+    folders = [f for f in [it["folder"], *(it.get("arr_folders") or [])] if f]
+    it["_fl"] = "\n".join(f.casefold() for f in folders)
+    # other names the title can be found by (the Plex title is often German): original title, the Sonarr/Radarr folders (usually English), the folder
+    alt: dict[str, str] = {}
+    for name in [it.get("original_title"), *(it.get("arr_folders") or []), it["folder"]]:
+        bare = re.sub(r"\s*[\(\{\[][^)}\]]*[\)\}\]]", "", name or "").strip()
+        for text in (bare, re.sub(r"\s*[\{\[][^}\]]*[\}\]]", "", name or "")):       # the second one keeps the year: "title 2001" finds it
+            n = kometa.normalize(text) or text.casefold()                                  # a title in another script has no ASCII letters
+            if n and n != it["_nt"]:
+                alt.setdefault(n, bare)
+    it["_alt"] = list(alt.items())
     it["letter"] = kometa.letter_of(it["title"])
     it["coming_soon"] = kometa.is_coming_soon(it["folder"])
+
+
+def match_other_name(it: dict, q: str) -> str | None:
+    """The other name (original title, Sonarr/Radarr folder, folder) the search text matches, None if it matches none."""
+    nq, cq = kometa.normalize(q), q.casefold().strip()
+    for norm, shown in it.get("_alt", ()):
+        if (nq and nq in norm) or (cq and cq in norm) or (cq and cq in shown.casefold()):
+            return shown
+    return next((f for f in it.get("_fl", "").split("\n") if cq and cq in f), None)
 
 
 def _finish(world: dict, items: list[dict], index: kometa.AssetIndex, ignore_specials: bool) -> list[dict]:

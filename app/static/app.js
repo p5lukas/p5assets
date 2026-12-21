@@ -959,7 +959,7 @@ function upcomingSlide(e) {
   box.onclick = async () => { if (isTouch() && !box.classList.contains("show")) { toggleActions(box); return; } if (it.type === "movie") openPreview(await full(), slot, after); else openItem(it.id); };
   const rel = it.release || {};
   const dates = it.type === "movie" ? releaseRows(it) : season != null && rel.seasons && rel.seasons[season] ? h("div", { class: "relrows" }, h("div", { class: "relrow" }, icon("tv", 15), h("b", {}, T("Streaming")), " " + fmtDay(rel.seasons[season]))) : releaseRows(it);
-  const enc = encodeURIComponent, term = `${it.title}${it.year ? " " + it.year : ""}`;
+  const enc = encodeURIComponent, term = tpdbTerm(it);
   const tmdb = it.tmdb_id || (it.ids || {}).tmdb;
   const link = (text, href) => h("a", { href, target: "_blank", rel: "noopener noreferrer", referrerpolicy: "no-referrer" }, text + " ↗");
   return h("div", { class: "upslide" }, box, h("div", { class: "upinfo" },
@@ -1281,7 +1281,8 @@ function card(item, local, extra) {
   // a movie has one poster: no detail view, title/year and poster open the preview; the action buttons are built on first use
   const info = h("div", { class: "info", onclick: movie ? () => openPreview(item, "poster", changed) : null, title: movie ? T("Vorschau öffnen") : null },
     h("div", { class: "t", title: item.title }, item.title),
-    h("div", { class: "s", title: releaseTip(item) }, [item.year, item.type === "show" ? TP(item.poster_count, "1 Poster", "{0} Poster") : T("Film"), expectedText(item)].filter(Boolean).join(" · ")));
+    h("div", { class: "s", title: releaseTip(item) }, [item.year, item.type === "show" ? TP(item.poster_count, "1 Poster", "{0} Poster") : T("Film"), expectedText(item)].filter(Boolean).join(" · ")),
+    item.also ? h("div", { class: "s also", title: item.also }, T("auch: {0}", item.also)) : null);
   function changed(it) {
     const i = S.items.findIndex(x => x.id === it.id);
     if (i >= 0) S.items[i] = it;
@@ -2161,9 +2162,13 @@ function mediuxPanel(it, slot, draw, done, pick) {
 /** ThePosterDB has no API and only lets signed-in users download, so p5assets does not fetch anything from there:
  *  a search link (in the arr naming of the folder) and a drop zone for what was downloaded in the browser.
  *  slot = a single tile (one poster, or a set that is then reviewed); slot = null: a whole series set. */
+/** The search term for ThePosterDB: the folder name of Sonarr/Radarr (usually the English title), else the folder, else the Plex title; without {tvdb-…} / [...] and
+ *  characters a firewall may dislike (with "send IDs" switched on: unchanged). The same on the tiles, in the poster builder and on the "Coming soon" cards. */
+const tpdbBare = s => s.replace(/\s*[\{\[][^}\]]*[\}\]]/g, "").replace(/[:"&<>|\\\/*?;]+/g, " ").replace(/\s+/g, " ").trim();
+const tpdbBase = it => (it.arr_folders && it.arr_folders[0]) || it.folder || `${it.title}${it.year ? ` (${it.year})` : ""}`;
+const tpdbTerm = it => lsGet("p5tpdbids") === "1" ? tpdbBase(it) : tpdbBare(tpdbBase(it));
 function posterDbPanel(it, slot, draw, done, pick) {      // pick(img): the poster builder takes the dropped picture as a background instead of saving it
-  const base = (it.arr_folders && it.arr_folders[0]) || it.folder || `${it.title}${it.year ? ` (${it.year})` : ""}`;
-  const bare = s => s.replace(/\s*[\{\[][^}\]]*[\}\]]/g, "").replace(/[:"&<>|\\\/*?;]+/g, " ").replace(/\s+/g, " ").trim();   // without {tvdb-…} / [...] and characters a firewall may dislike
+  const base = tpdbBase(it), bare = tpdbBare;
   const enc = s => encodeURIComponent(s).replace(/[()!'*]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase());
   const coll = it.type === "collection";
   const secSel = coll ? h("select", { "aria-label": T("Bereich"), onchange: () => upd() }, h("option", { value: "collections" }, T("Collections")), h("option", { value: "movies" }, T("Filme"))) : null;

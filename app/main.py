@@ -676,15 +676,26 @@ async def items(world: str = "", q: str = "", filter: str = "all", library: str 
     elif filter == "weak":            # quality check: too small and/or not 2:3, thresholds chosen by the user
         res = [i for i in res if _is_weak(i, weak_w, weak_r)]
     if q:  # the search always looks at ALL titles of the world/filter, the A-Z letter does not apply
-        nq, cq = kometa.normalize(q), q.casefold()
-        res = [i for i in res if (nq and nq in i["_nt"]) or cq in i["_fl"]]
+        nq = kometa.normalize(q)
+        also: dict[str, str] = {}      # item id -> the other name that matched (shown on the tile)
+        hits = []
+        for i in res:
+            if nq and nq in i["_nt"]:
+                hits.append(i)
+                continue
+            other = scanner.match_other_name(i, q)
+            if other is not None:
+                if other.casefold() != i["title"].casefold():
+                    also[i["id"]] = other
+                hits.append(i)
+        res = hits
         letters: dict = {}
     else:
         letters = dict(Counter(i["letter"] for i in res))
         if letter:
             res = [i for i in res if i["letter"] == letter]
     return {"total": len(res), "letters": letters, "stats": stats,
-            "items": [_public_item(i) for i in res[offset:offset + limit]]}
+            "items": [_public_item(i) | ({"also": also[i["id"]]} if q and i["id"] in also else {}) for i in res[offset:offset + limit]]}
 
 
 def _hidden_list() -> list[dict]:
@@ -1675,7 +1686,7 @@ async def slot_options(world: str = "", q: str = "", limit: int = 30):
     nq = kometa.normalize(q)
     out = []
     for i in scanner.STATE["items"]:
-        if i["world"] == wid and (not nq or nq in kometa.normalize(i["title"])):
+        if i["world"] == wid and (not q.strip() or (nq and nq in i["_nt"]) or scanner.match_other_name(i, q) is not None):
             keys = ["poster"]
             if i["type"] == "show":
                 keys += [kometa.slot_key(n) for n in range(kometa.MAX_SEASON + 1)]

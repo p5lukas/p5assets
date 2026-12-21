@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.1 – 2026-12-21
+
+**New**
+- The search finds a title by its **original title** and by the **folder names from Sonarr/Radarr** (usually the English title) as well as by the Plex title; also with the year (“title 2001”) and in other scripts. The tile shows “also: …” when the search matched one of these names. The same applies to the title search in the import dialog (manual assignment)
+
+**Fixed**
+- “Coming soon” cards: the ThePosterDB link used the Plex title (German in a German library). It now uses the same search term as the tiles and the poster builder (the Sonarr/Radarr folder name, usually English)
+
 ## 0.11.0 – 2026-12-10
 
 Release of the 0.10.x series: everything since 0.10.0 (statistics page, “Coming soon” strip, webhook, diagnosis, backup, builder season text, old → new in the import, site links), checked once more for security, design and code. The image tags change: the compose file and the Unraid template now use `:latest` (branch `main`); `:dev` stays for testing.
