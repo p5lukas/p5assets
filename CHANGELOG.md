@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.12.0 – 2026-12-28
+
+**New – image editor**
+- A new area (brush symbol in the header) to **remove text, logos and actor names from pictures** with a content-aware fill, and to export the result to your own computer (to load it into the poster builder later). The picture stays in your browser; only the section you let fill goes to the server for a moment
+- **Two fill engines to choose from:** **LaMa** (best quality, ~200 MB) and **MI-GAN** (fast, ~28 MB). Both run on the server's CPU with ONNX Runtime; the models are downloaded once (fixed address, pinned version, size and SHA-256 are checked) into `/config/models`, or you put the files there yourself. I also tried a classic PatchMatch fill; on real posters it smeared large areas and lost the film grain, so it is not included
+- **Detect text automatically** (PaddleOCR text detector, ~5 MB): marks the lettering in the picture; you can add to the selection or subtract from it before filling
+- Selection by **rectangle, ellipse, lasso or mask brush** (add / subtract), “grow edge” so shadows and anti-aliased edges disappear too
+- **Brush** with any colour, **pipette**, “fill selection with colour” (for plain backgrounds)
+- Large picture with **zoom and pan** (mouse wheel, pinch, two fingers, space + drag), **undo / redo**, hold-to-compare with the original, shortcuts (R E L M B I H, `[` `]`, `Enter`, `Esc`, `Ctrl+Z`)
+- Matrix style: a rain of glyphs inside the selection and a bar with a time estimate while it fills, a glow where the new pixels appear
+- Export as PNG or JPG (quality)
+
+**Technical**
+- New packages: NumPy, ONNX Runtime and OpenCV (headless); the Docker image grows by about 150 MB
+- New API under `/api/imgedit/` (engines, model download, fill job with progress, text detection)
+
 ## 0.11.1 – 2026-12-21
 
 **New**

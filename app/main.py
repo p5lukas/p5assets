@@ -41,6 +41,7 @@ from . import (
     history,
     hooks,
     i18n,
+    imgedit,
     kometa,
     logs,
     notify,
@@ -103,6 +104,7 @@ class _SelectiveGZip:
 
 app.add_middleware(_SelectiveGZip)
 app.include_router(auth.router)
+app.include_router(imgedit.router)
 
 
 @app.middleware("http")
@@ -1811,7 +1813,7 @@ def _asset_version() -> str:
 async def index():
     html = (STATIC / "index.html").read_text("utf-8")
     v = _asset_version()
-    for name in ("style.css", "planets.js", "app.js", "builder.js"):
+    for name in ("style.css", "planets.js", "app.js", "builder.js", "imgedit.js"):
         html = html.replace(f"/static/{name}", f"/static/{name}?v={v}")
     # versioned icon addresses: browsers keep favicons very long, so a new version number makes them load the new icon
     ver = version.BASE_VERSION

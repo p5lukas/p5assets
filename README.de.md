@@ -13,7 +13,7 @@ Ein schlanker Docker-Container im Matrix-Look. Er vergleicht deine Bibliotheken 
 
 ![Docker](https://img.shields.io/badge/Docker-ghcr.io%2Fp5lukas%2Fp5assets-00ff5a?logo=docker&logoColor=white&labelColor=0a1a0f)
 ![Unraid](https://img.shields.io/badge/Unraid-Template-00ff5a?labelColor=0a1a0f)
-![Status](https://img.shields.io/badge/Status-0.11-00ff5a?labelColor=0a1a0f)
+![Status](https://img.shields.io/badge/Status-0.12-00ff5a?labelColor=0a1a0f)
 
 <img src="docs/images/dashboard.png" alt="Dashboard" width="900">
 
@@ -21,7 +21,9 @@ Ein schlanker Docker-Container im Matrix-Look. Er vergleicht deine Bibliotheken 
 
 </div>
 
-> **Neu in 0.11:** eine **Statistikseite**, eine **„Bald erscheinend“-Leiste** mit einstellbarer Größe, ein **Webhook**, mit dem Sonarr/Radarr einen Scan auslösen, eine **Diagnoseseite**, **Sicherung und Wiederherstellung** der Einstellungen, Staffeltext im Builder ausgeschrieben oder mit Ziffern, **alt → neu** im Import-Dialog und Links zu TMDb, TVDB und fanart.tv.
+> **Neu in 0.12:** ein **Bildeditor** (Pinsel-Symbol in der Kopfzeile): Text, Logos und Schauspielernamen aus Postern entfernen – inhaltsbasiert gefüllt (LaMa oder MI-GAN, du wählst), automatische Texterkennung, Auswahl per Lasso / Rechteck / Ellipse / Pinsel, Farbpinsel mit Pipette, Zoom, Rückgängig und Export auf deinen Rechner.
+>
+> *0.11:* eine **Statistikseite**, eine **„Bald erscheinend“-Leiste**, ein **Webhook** für Sonarr/Radarr, eine **Diagnoseseite**, **Sicherung und Wiederherstellung** und mehr.
 >
 > **Neu in 0.10:** ein **Verlauf** mit Wiederherstellen, **Später suchen** für Textless-Poster, **Plex-Poster** als Quelle, ganze **Sets (ZIP, Ordner) im Poster-Builder**, eine schmale **Symbolleiste** auf jedem Poster, klare **Ablege-Ziele** und ein schnellerer, leichterer Start (komprimierte Seiten und Listen, zwischengespeicherte Statistik).
 
@@ -130,6 +132,16 @@ Das Diagramm-Symbol in der Kopfzeile öffnet eine Seite mit einem Ring „Woher 
 
 <img src="docs/images/statistics.png" alt="Statistikseite" width="560">
 
+### Bildeditor
+Das Pinsel-Symbol in der Kopfzeile öffnet einen Bildeditor für das, was du sonst in Photopea oder Photoshop machst: **fremdsprachigen Titel, Logos und Schauspielernamen von einem Poster entfernen**, um danach eigene daraufzusetzen (Poster-Builder). Bild laden (wählen, hineinziehen oder einfügen), markieren, was weg soll, **Entfernen** drücken – die Stelle wird aus ihrer Umgebung gefüllt. Export als PNG oder JPG auf deinen eigenen Rechner.
+- **Auswahl:** Rechteck, Ellipse, Lasso oder Maskenpinsel (hinzufügen / abziehen), „Rand vergrößern“, damit Schatten und weiche Kanten mit verschwinden. **Text automatisch erkennen** markiert die Schrift für dich; prüfe sie und ziehe ab, was bleiben soll.
+- **Zwei Engines, du wählst bei jeder Bearbeitung:** **LaMa** (beste Qualität, ~200 MB) und **MI-GAN** (schnell, ~28 MB). Sie laufen auf der CPU deines Servers. Jedes Modell wird einmal von Hugging Face geladen (feste Version, Größe und Prüfsumme werden geprüft) nach `/config/models` – oder du kopierst die Dateien selbst dorthin. Lizenzen: LaMa Apache-2.0, MI-GAN MIT, PaddleOCR-Texterkennung Apache-2.0.
+- **Malen:** ein Pinsel mit beliebiger Farbe, Pipette und „Mit Farbe füllen“ – praktisch bei einfarbigem Hintergrund.
+- **Zoom und Verschieben** mit Mausrad, Pinch oder zwei Fingern (auch auf iPhone/iPad), Rückgängig/Wiederholen, Auge gedrückt halten zum Vergleich mit dem Original. Kürzel: `R` `E` `L` `M` `B` `I` `H`, `[` `]` Pinselgröße, `Enter` entfernen, `Esc` aufheben, `Strg+Z`.
+- Das Bild bleibt in deinem Browser; nur der Ausschnitt, den du füllen lässt (und für die Texterkennung eine verkleinerte Kopie), geht an deinen eigenen p5assets-Server. Außer dem einmaligen Modell-Download verlässt nichts dein Netzwerk.
+
+<img src="docs/images/image-editor.png" alt="Bildeditor mit automatisch erkanntem Text" width="760">
+
 ### Webhook, Diagnose, Sicherung, Tasten
 - **Webhook:** unter Einstellungen → Bibliotheken kannst du Sonarr/Radarr einen Scan auslösen lassen. Die dort angezeigte Adresse trägst du in Sonarr/Radarr ein (Einstellungen → Verbinden → + → Webhook, Methode POST, beim Import und beim Hinzufügen). Neue Titel erscheinen dann sofort; mehrere Meldungen kurz hintereinander ergeben einen Scan. Der Schlüssel steckt in der Adresse, gib sie nicht weiter.
 - **Diagnose:** der Link „Diagnose“ in der Fußzeile prüft Plex, Sonarr/Radarr, die Bildquellen, die Assets-Ordner (beschreibbar, freier Platz), den letzten Scan und Ordner, die zu keinem Titel gehören. Es wird nichts verändert.
@@ -234,6 +246,7 @@ Updates: Container in Unraid per *Force Update* aktualisieren.
 | `builder` | Poster-Builder: Look jeder Serie, Bilder vom eigenen Rechner | einige MB pro Serie, 30 Tage nach Wegfall des Titels aufgeräumt |
 | `styles.json` | Vorlagen des Poster-Builders und Standard-Look | klein |
 | `changes.jsonl`, `changes` | Verlauf der Poster-Änderungen (die neuesten 5000) mit kleinen Bildern | einige MB |
+| `models` | KI-Modelle des Bildeditors, bei Bedarf geladen | bis 240 MB |
 | `watch.json` | mit „Später suchen“ markierte Titel | klein |
 | `cache/dims.json`, `history.json`, `logs` | Bildgrößen, Abdeckungsverlauf, Log | klein |
 

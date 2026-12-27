@@ -189,6 +189,7 @@ const ICONS = {
   download: [{ d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }, { d: "M7 10l5 5 5-5" }, { d: "M12 15V3" }],
   undo: [{ d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" }, { d: "M3 3v5h5" }],
   build: [{ d: "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" }],
+  brush: [{ d: "M18.4 2.6l-4.4 4.4-1.6-1.6a2 2 0 0 0-2.8 0L8 7l9 9 1.6-1.6a2 2 0 0 0 0-2.8L17 10l4.4-4.4a2.1 2.1 0 1 0-3-3z" }, { d: "M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7" }],
   trash: [{ d: "M3 6h18" }, { d: "M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" }, { d: "M10 11v6" }, { d: "M14 11v6" }, { d: "M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" }],
 };
 function icon(name, size = 18) {
@@ -868,6 +869,7 @@ function dashboard(opts) {
       h("span", { class: "scanago", id: "scanago" }),
       h("button", { class: "btn tb", id: "scanbtn", title: T("Plex, Sonarr/Radarr und die Assets-Ordner neu einlesen"), onclick: doScan }, icon("sync"), h("span", { class: "lbl" }, T("Scannen"))),
       h("button", { class: "btn tb icon", title: T("Papierkorb & Aufräumen: ersetzte Poster zurückholen (30 Tage) und verwaiste Ordner entfernen"), onclick: () => openCleanup() }, icon("trash", 20)),
+      h("button", { class: "btn tb icon", title: T("Bildbearbeitung: Text, Logos und Namen aus Postern entfernen"), onclick: () => imgEditPage() }, icon("brush", 20)),
       h("button", { class: "btn tb icon", title: T("Statistik"), onclick: statsPage }, icon("chart", 20)),
       h("button", { class: "btn tb icon logbtn", id: "logbtn", title: T("Logs"), onclick: logsPage }, icon("terminal", 20), h("span", { class: "lbadge" })),
       h("button", { class: "btn tb icon", title: T("Einstellungen"), onclick: () => wizard(true) }, icon("gear", 20)),

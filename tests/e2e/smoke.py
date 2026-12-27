@@ -143,6 +143,43 @@ def browse(url: str, problems: list[str]) -> None:
                 overflow("diagnosis")
                 page.keyboard.press("Escape")
                 page.wait_for_selector(".card")
+                # image editor: open, load a picture, select, paint, zoom, undo (the fill itself needs the models and is covered by the unit tests)
+                page.click("button[title^='Image editing'], button[title^='Bildbearbeitung']")
+                page.wait_for_selector(".ie-cv")
+                if page.evaluate("S.view") != "edit":
+                    problems.append(f"{tag} editor did not open")
+                page.evaluate("iePick()")
+                page.set_input_files("#picker", {"name": "t.png", "mimeType": "image/png", "buffer": mock_servers.jpg("Editor", (600, 900))})
+                page.wait_for_selector(".ie-empty", state="hidden")
+                overflow("editor")
+                geo = page.evaluate("(() => { const r = IE.cv.getBoundingClientRect(); return [r.x, r.y, IE.view.x, IE.view.y, IE.view.z]; })()")
+
+                def px(ix: float, iy: float, g=geo) -> tuple[float, float]:
+                    return g[0] + g[2] + ix * g[4], g[1] + g[3] + iy * g[4]
+                page.mouse.move(*px(100, 100))
+                page.mouse.down()
+                page.mouse.move(*px(300, 250), steps=5)
+                page.mouse.up()
+                if not page.evaluate("!!IE.maskBox"):
+                    problems.append(f"{tag} editor: rectangle selection left no mask")
+                page.evaluate("IE.tool = 'paint'; ieRefresh()")
+                page.mouse.move(*px(350, 400))
+                page.mouse.down()
+                page.mouse.move(*px(450, 500), steps=5)
+                page.mouse.up()
+                if page.evaluate("IE.undo.length") != 1:
+                    problems.append(f"{tag} editor: paint stroke did not create an undo step")
+                page.evaluate("ieUndo()")
+                if page.evaluate("IE.undo.length") != 0 or page.evaluate("IE.redo.length") != 1:
+                    problems.append(f"{tag} editor: undo failed")
+                before = page.evaluate("IE.view.z")
+                page.evaluate("ieZoomAt(100, 100, IE.view.z * 2)")
+                if page.evaluate("IE.view.z") <= before:
+                    problems.append(f"{tag} editor: zoom failed")
+                page.evaluate("ieFit(); ieRefresh()")
+                overflow("editor with image")
+                page.click("button.btn.tb:has(.lbl)")            # back to the dashboard
+                page.wait_for_selector(".card")
                 # a movie preview and a series drawer
                 page.locator(".card.movie .poster").first.click()
                 page.wait_for_timeout(600)

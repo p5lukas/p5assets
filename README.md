@@ -13,7 +13,7 @@ A small Docker container with a Matrix look. It compares your libraries with you
 
 ![Docker](https://img.shields.io/badge/Docker-ghcr.io%2Fp5lukas%2Fp5assets-00ff5a?logo=docker&logoColor=white&labelColor=0a1a0f)
 ![Unraid](https://img.shields.io/badge/Unraid-Template-00ff5a?labelColor=0a1a0f)
-![Status](https://img.shields.io/badge/Status-0.11-00ff5a?labelColor=0a1a0f)
+![Status](https://img.shields.io/badge/Status-0.12-00ff5a?labelColor=0a1a0f)
 
 <img src="docs/images/dashboard.png" alt="p5assets dashboard with poster grid, tabs and coverage statistics" width="900">
 
@@ -21,7 +21,9 @@ A small Docker container with a Matrix look. It compares your libraries with you
 
 </div>
 
-> **New in 0.11:** a **statistics page**, a **“Coming soon” strip** you can size yourself, a **webhook** so Sonarr/Radarr start a scan, a **diagnosis page**, **backup and restore** of your settings, season text spelled out or with digits in the builder, **old → new** in the import dialog, and links to TMDb, TVDB and fanart.tv.
+> **New in 0.12:** an **image editor** (brush symbol in the header): remove text, logos and actor names from posters with a content-aware fill (LaMa or MI-GAN, your choice), automatic text detection, lasso / rectangle / ellipse / brush selection, colour brush with pipette, zoom, undo, and export to your computer.
+>
+> *0.11:* a **statistics page**, a **“Coming soon” strip**, a **webhook** for Sonarr/Radarr, a **diagnosis page**, **backup and restore**, and more.
 >
 > **New in 0.10:** a **history** with restore, **Search later** for textless posters, **Plex posters** as a source, whole **sets (ZIP, folders) in the poster builder**, a slim **icon bar** on every poster, clear **drop targets**, and a faster, lighter start (compressed pages and lists, cached statistics).
 
@@ -128,6 +130,16 @@ The chart symbol in the header opens a page with a ring of where your posters co
 
 <img src="docs/images/statistics.png" alt="Statistics page" width="560">
 
+### Image editor
+The brush symbol in the header opens an image editor for things you otherwise do in Photopea or Photoshop: **remove the foreign-language title, logos and actor names** from a poster, so that you can put your own on it afterwards (poster builder). Load a picture (choose, drag & drop or paste), mark what should go and press **Remove**; the area is filled from its surroundings. Export as PNG or JPG to your own computer.
+- **Selection:** rectangle, ellipse, lasso or mask brush (add / subtract), “grow edge” so that shadows and soft edges disappear too. **Detect text automatically** marks the lettering for you; check it, subtract what should stay.
+- **Two engines, you choose per edit:** **LaMa** (best quality, ~200 MB) and **MI-GAN** (fast, ~28 MB). They run on the CPU of your server. Each model is downloaded once from Hugging Face (fixed version, size and checksum are checked) into `/config/models` – or copy the files there yourself. Licenses: LaMa Apache-2.0, MI-GAN MIT, PaddleOCR text detector Apache-2.0.
+- **Paint:** a brush with any colour, a pipette and “fill with colour” – handy when the background is plain.
+- **Zoom and pan** with the mouse wheel, pinch or two fingers (also on iPhone/iPad), undo/redo, hold the eye button to compare with the original. Shortcuts: `R` `E` `L` `M` `B` `I` `H`, `[` `]` brush size, `Enter` remove, `Esc` clear, `Ctrl+Z`.
+- The picture stays in your browser; only the section you let fill (and, for text detection, a shrunk copy) goes to your own p5assets server. Nothing leaves your network except the one-time model download.
+
+<img src="docs/images/image-editor.png" alt="Image editor with automatically detected text" width="760">
+
 ### Webhook, diagnosis, backup, keys
 - **Webhook:** under Settings → Libraries you can let Sonarr/Radarr start a scan. Copy the address shown there into Sonarr/Radarr (Settings → Connect → + → Webhook, method POST, on import and on add). New titles then show up at once; many messages in a row lead to one scan. The key is part of the address, so do not share it.
 - **Diagnosis:** the link “Diagnosis” in the footer checks Plex, Sonarr/Radarr, the image sources, the assets folders (writable, free space), the last scan and folders that belong to no title. Nothing is changed.
@@ -228,6 +240,7 @@ Images are built by a GitHub Action (`.github/workflows/docker.yml`) on every pu
 | `builder` | poster builder: look of each series, pictures from your computer | a few MB per series, cleaned up 30 days after a title is gone |
 | `styles.json` | poster builder presets and the default look | small |
 | `changes.jsonl`, `changes` | history of poster changes (newest 5000) with small pictures | a few MB |
+| `models` | AI models of the image editor, downloaded on demand | up to 240 MB |
 | `watch.json` | titles marked “Search later” | small |
 | `cache/dims.json`, `history.json`, `logs` | image sizes, coverage history, logs | small |
 
