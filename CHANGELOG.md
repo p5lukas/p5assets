@@ -11,6 +11,9 @@
 - **Several images:** thumbnail strip, crop + text removal on **all** images in one go, check each, export as **ZIP**.
 - **Models:** “Verify” (checksum) and “Update” (when a newer pinned version ships); half-finished downloads are cleaned up.
 
+**Fixed**
+- The editor's work area no longer grows from the centre outwards when it opens (the canvas pushed its own container wider).
+
 **Changed**
 - **MI-GAN removed**: LaMa is fast enough and cleaner. An old MI-GAN file in `/config/models` is deleted at start.
 
