@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.2 – 2026-12-29
+
+**New – image editor**
+- **Dissolve animation:** the particles now hover over the whole marked area until the result is there (also over the visible part when you zoom in), get denser over time and thin out beyond the edge.
+- **Text frame slider** enlarges the frames around detected lettering evenly (share of the lettering height) – for dots over letters and fancy fonts. The old “Grow edge” is now called “Soft edge when filling”.
+- **Reset arrow** next to every slider jumps back to the default.
+- **Ctrl+Z / undo also takes back the last selection** (shape, stroke, wand, a tap on a text area); on touch devices a “Discard selection” chip appears after each shape.
+
 ## 0.12.1 – 2026-12-29
 
 **New – the image editor where you need it**
@@ -10,11 +18,6 @@
 - **Crop** with free / 2:3 / 3:2 / 16:9 / 9:16 / 1:1 and an output width; the frame can reach **beyond the edge** (the new edge is filled from the picture).
 - **Several images:** thumbnail strip, crop + text removal on **all** images in one go, check each, export as **ZIP**.
 - **Models:** “Verify” (checksum) and “Update” (when a newer pinned version ships); half-finished downloads are cleaned up.
-
-- **Dissolve animation:** the particles now hover over the whole marked area until the result is there (also over the visible part when you zoom in), get denser over time and thin out beyond the edge.
-- **Text frame slider** enlarges the frames around detected lettering evenly (share of the lettering height) – for dots over letters and fancy fonts. The old “Grow edge” is now called “Soft edge when filling”.
-- **Reset arrow** next to every slider jumps back to the default.
-- **Ctrl+Z / undo also takes back the last selection** (shape, stroke, wand, a tap on a text area); on touch devices a “Discard selection” chip appears after each shape.
 
 **Fixed**
 - The editor's work area no longer grows from the centre outwards when it opens (the canvas pushed its own container wider).

@@ -29,5 +29,4 @@ def test_entry_points_exist():
 
 def test_version_and_changelog_agree():
     from app.version import BASE_VERSION
-    assert BASE_VERSION == "0.12.1"
-    assert "## 0.12.1" in (Path(main.__file__).parent.parent / "CHANGELOG.md").read_text("utf-8")
+    assert "## " + BASE_VERSION in (Path(main.__file__).parent.parent / "CHANGELOG.md").read_text("utf-8")

@@ -1368,5 +1368,7 @@
 "Textrahmen vergrößern": "Enlarge text frames",
 "Vergrößert die Rahmen um erkannte Schrift gleichmäßig – hilft bei Punkten über Buchstaben oder verspielten Schriften": "Enlarges the frames around detected lettering evenly – helps with dots over letters or fancy fonts",
 "Weicher Rand beim Füllen": "Soft edge when filling",
-"Weitet die Auswahl unsichtbar aus, damit Schatten und weiche Kanten mit verschwinden": "Widens the selection invisibly so shadows and soft edges disappear too"
+"Weitet die Auswahl unsichtbar aus, damit Schatten und weiche Kanten mit verschwinden": "Widens the selection invisibly so shadows and soft edges disappear too",
+"Bildeditor: feinere Auswahl": "Image editor: finer selection",
+"Die Partikel beim Auflösen schweben jetzt bis zum Ergebnis über der ganzen Markierung. Neu: Regler für die Textrahmen (Ü-Punkte und verspielte Schriften), ein Zurücksetzen-Pfeil neben jedem Regler und Strg+Z nimmt auch die letzte Auswahl zurück.": "The particles while dissolving now hover over the whole marked area until the result is there. New: a slider for the text frames (dots over letters and fancy fonts), a reset arrow next to every slider, and Ctrl+Z also takes back the last selection."
 }
