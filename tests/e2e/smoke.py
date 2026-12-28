@@ -162,15 +162,21 @@ def browse(url: str, problems: list[str]) -> None:
                 page.mouse.up()
                 if not page.evaluate("!!IE.maskBox"):
                     problems.append(f"{tag} editor: rectangle selection left no mask")
+                page.keyboard.press("Control+z")
+                if page.evaluate("!!IE.maskBox") or page.evaluate("IE.edited"):
+                    problems.append(f"{tag} editor: Ctrl+Z did not take the last shape back")
+                page.keyboard.press("Control+Shift+z")
+                if not page.evaluate("!!IE.maskBox"):
+                    problems.append(f"{tag} editor: redo did not bring the shape back")
                 page.evaluate("IE.tool = 'paint'; ieRefresh()")
                 page.mouse.move(*px(350, 400))
                 page.mouse.down()
                 page.mouse.move(*px(450, 500), steps=5)
                 page.mouse.up()
-                if page.evaluate("IE.undo.length") != 1:
+                if page.evaluate("IE.undo.filter(u => u.kind !== 'sel').length") != 1:
                     problems.append(f"{tag} editor: paint stroke did not create an undo step")
                 page.evaluate("ieUndo()")
-                if page.evaluate("IE.undo.length") != 0 or page.evaluate("IE.redo.length") != 1:
+                if page.evaluate("IE.undo.filter(u => u.kind !== 'sel').length") != 0 or page.evaluate("IE.redo.length") != 1:
                     problems.append(f"{tag} editor: undo failed")
                 before = page.evaluate("IE.view.z")
                 page.evaluate("ieZoomAt(100, 100, IE.view.z * 2)")
@@ -197,6 +203,11 @@ def browse(url: str, problems: list[str]) -> None:
                 page.mouse.click(gx, gy)
                 if page.evaluate("IE.blocks[0].on") is not True:
                     problems.append(f"{tag} editor: a second tap did not reselect the text block")
+                page.evaluate("IE.pad = 30")
+                grown = page.evaluate("(() => { const q = ieBlockPts(IE.blocks[0]); return [q[0][0], q[0][1]]; })()")
+                if not (grown[0] < 50 and grown[1] < 50):
+                    problems.append(f"{tag} editor: text frame slider did not grow the box ({grown})")
+                page.evaluate("IE.pad = 0")
                 page.evaluate("IE.blocks = []; ieRefresh()")
                 page.evaluate("IE.tool = 'paint'; IE.edited = true; ieRefresh()")
                 page.evaluate("IE.cmp = true; ieRender(); IE.cmp = false; ieRender()")

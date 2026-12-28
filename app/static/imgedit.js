@@ -28,7 +28,7 @@ const IE = {
   open: false, mode: "page", root: null, docs: [], cur: -1, has: false,
   w: 0, h: 0, name: "bild", base: null, orig: null, mask: null, maskBox: null, undo: [], redo: [], view: { z: 1, x: 0, y: 0 }, fitMode: true, blocks: [], ctx: null, srcType: "png", edited: false, crop: null, status: "",
   tool: "rect", sub: false, size: 40, color: "#000000", grow: +(lsGet("p5ieGrow") || 8), grain: lsGet("p5ieGrain") !== "0", anim: lsGet("p5ieAnim") || "dissolve",
-  tol: +(lsGet("p5ieTol") || 28), contig: lsGet("p5ieContig") !== "0", ratio: lsGet("p5ieRatio") || "2:3", outW: +(lsGet("p5ieOutW") || 0), extend: false,
+  tol: +(lsGet("p5ieTol") || 28), pad: +(lsGet("p5iePad") || 0), contig: lsGet("p5ieContig") !== "0", ratio: lsGet("p5ieRatio") || "2:3", outW: +(lsGet("p5ieOutW") || 0), extend: false,
   engines: null, busy: null, dl: {}, cmp: false, cmpX: 0.5, shape: null, cursor: null, reveal: null, fx: null, space: false, fmt: "png", quality: 90, hover: -1,
   cv: null, ptrs: new Map(), gesture: null, drag: null, raf: 0, ro: null, batchOpt: { crop: true, text: true },
 };
@@ -97,7 +97,8 @@ function ieBuild(mode) {
     h("div", { class: "ie-drop" }, icon("brush", 46), h("h2", {}, T("Bild bearbeiten")),
       h("p", {}, T("Ziehe ein oder mehrere Bilder hierher, füge sie mit Strg+V ein oder wähle Dateien. Sie bleiben in deinem Browser – nur der Ausschnitt, den du füllen lässt, geht kurz zum Server.")),
       h("button", { class: "btn primary", onclick: iePick }, icon("upload"), T("Bilder wählen"))));
-  stage.append(IE.cv, IE.hud, IE.empty);
+  IE.chip = h("button", { class: "ie-chip", hidden: true, type: "button", onclick: () => ieUndo() }, icon("close", 14), T("Auswahl verwerfen"));
+  stage.append(IE.cv, IE.hud, IE.empty, IE.chip);
   IE.stage = stage; IE.bar = h("div", { class: "ie-bar" }); IE.hint = h("div", { class: "ie-hint" }); IE.side = h("aside", { class: "ie-side" }); IE.strip = h("div", { class: "ie-docs" });
   const back = h("button", { class: "btn tb", onclick: ieClose }, icon("back"), h("span", { class: "lbl" }, mode === "page" ? T("Zurück zum Dashboard") : T("Zurück")));
   IE.title = h("div", { class: "ie-title" });
@@ -235,7 +236,7 @@ function ieShape(ctx) {
 function ieBlocksDraw(ctx) {
   const { z, x, y } = IE.view;
   IE.blocks.forEach((b, i) => {
-    ctx.beginPath(); b.pts.forEach((p, k) => k ? ctx.lineTo(x + p[0] * z, y + p[1] * z) : ctx.moveTo(x + p[0] * z, y + p[1] * z)); ctx.closePath();
+    ctx.beginPath(); ieBlockPts(b).forEach((p, k) => k ? ctx.lineTo(x + p[0] * z, y + p[1] * z) : ctx.moveTo(x + p[0] * z, y + p[1] * z)); ctx.closePath();
     const hot = i === IE.hover;
     if (b.on) { ctx.fillStyle = hot ? "rgba(0,255,90,.55)" : "rgba(0,255,90,.38)"; ctx.fill(); ctx.strokeStyle = "#00ff5a"; ctx.lineWidth = hot ? 2.5 : 1.5; ctx.setLineDash([]); ctx.stroke(); }
     else { ctx.fillStyle = hot ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.04)"; ctx.fill(); ctx.strokeStyle = hot ? "#fff" : "rgba(255,255,255,.55)"; ctx.lineWidth = hot ? 2 : 1; ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]); }
@@ -396,7 +397,7 @@ function ieEdgeDist(pts, x, y) {
 function ieBlockAt(ix, iy) {
   const tol = 12 / IE.view.z;
   let best = -1, bd = 1e9;
-  IE.blocks.forEach((b, i) => { const d = ieInPoly(b.pts, ix, iy) ? 0 : ieEdgeDist(b.pts, ix, iy); if (d <= tol && d < bd) { bd = d; best = i; } });
+  IE.blocks.forEach((b, i) => { const q = ieBlockPts(b), d = ieInPoly(q, ix, iy) ? 0 : ieEdgeDist(q, ix, iy); if (d <= tol && d < bd) { bd = d; best = i; } });
   return best;
 }
 function ieDown(e) {
@@ -419,7 +420,7 @@ function ieDown(e) {
   }
   if (t === "rect" || t === "ellipse") { IE.drag = { sel: true, cand: ieBlockAt(ix, iy), sx: e.clientX, sy: e.clientY }; IE.shape = { t, x0: ix, y0: iy, x1: ix, y1: iy, sub }; }
   else if (t === "lasso") { IE.drag = { sel: true, cand: ieBlockAt(ix, iy), sx: e.clientX, sy: e.clientY }; IE.shape = { t, pts: [[ix, iy]], sub }; }
-  else if (t === "mbrush") { IE.drag = { stroke: true, sub, last: [ix, iy] }; ieStroke(IE.mask, [ix, iy], [ix, iy], sub ? null : "#00ff5a", sub); ieMaskGrow(ix, iy, IE.size / 2 + 2, sub); }
+  else if (t === "mbrush") { ieSelPush(); IE.drag = { stroke: true, sub, last: [ix, iy] }; ieStroke(IE.mask, [ix, iy], [ix, iy], sub ? null : "#00ff5a", sub); ieMaskGrow(ix, iy, IE.size / 2 + 2, sub); }
   else if (t === "paint") {
     const snap = ieCanvas(IE.w, IE.h); snap.getContext("2d").drawImage(IE.base, 0, 0);
     IE.drag = { stroke: true, paint: true, last: [ix, iy], undoSnap: snap, box: { x0: ix, y0: iy, x1: ix, y1: iy } };
@@ -471,7 +472,7 @@ function ieUp(e) {
   const dr = IE.drag; IE.drag = null; IE.cv.classList.remove("grab");
   if (!dr) return;
   if (dr.sel && IE.shape) {
-    if (dr.cand != null && dr.cand >= 0 && Math.hypot(e.clientX - dr.sx, e.clientY - dr.sy) < 5) { IE.shape = null; IE.blocks[dr.cand].on = !IE.blocks[dr.cand].on; }   // a tap on a text block switches it
+    if (dr.cand != null && dr.cand >= 0 && Math.hypot(e.clientX - dr.sx, e.clientY - dr.sy) < 5) { IE.shape = null; ieSelPush(); IE.blocks[dr.cand].on = !IE.blocks[dr.cand].on; }   // a tap on a text block switches it
     else ieCommitShape(IE.shape);
   }
   if (dr.paint) ieStrokeEnd(dr);
@@ -492,7 +493,7 @@ function ieMaskUnion(x0, y0, x1, y1) {
 function ieMaskGrow(x, y, r, sub) { if (!sub) ieMaskUnion(x - r, y - r, x + r, y + r); }
 function ieCommitShape(s) {
   IE.shape = null;
-  const c = IE.mask.getContext("2d");
+  const snap = ieSelSnap(), c = IE.mask.getContext("2d");
   c.save();
   if (s.sub) c.globalCompositeOperation = "destination-out";
   c.fillStyle = "#00ff5a"; c.beginPath();
@@ -506,7 +507,7 @@ function ieCommitShape(s) {
     if (x1 - x0 < 2 || y1 - y0 < 2) { c.restore(); return; }
     if (s.t === "rect") c.rect(x0, y0, x1 - x0, y1 - y0); else c.ellipse((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, 0, 0, Math.PI * 2);
   }
-  c.fill(); c.restore();
+  ieSelPush(snap); c.fill(); c.restore();
   if (!s.sub) ieMaskUnion(x0, y0, x1, y1);
 }
 function ieStrokeCancel() { const d = IE.drag; if (d && d.undoSnap) { const c = IE.base.getContext("2d"); c.clearRect(0, 0, IE.w, IE.h); c.drawImage(d.undoSnap, 0, 0); } IE.drag = null; }
@@ -529,7 +530,7 @@ function ieWand(ix, iy, sub) {
   const x = Math.round(ix), y = Math.round(iy), W = IE.w, H = IE.h;
   if (x < 0 || y < 0 || x >= W || y >= H) return;
   if (W * H > 25e6) { toast(T("Der Zauberstab ist für so große Bilder zu langsam."), "bad"); return; }
-  const d = IE.base.getContext("2d").getImageData(0, 0, W, H).data, p0 = (y * W + x) * 4;
+  const snap = ieSelSnap(), d = IE.base.getContext("2d").getImageData(0, 0, W, H).data, p0 = (y * W + x) * 4;
   const r0 = d[p0], g0 = d[p0 + 1], b0 = d[p0 + 2], thr = (IE.tol * 3) ** 2, sel = new Uint8Array(W * H);
   const like = i => { const p = i * 4, dr = d[p] - r0, dg = d[p + 1] - g0, db = d[p + 2] - b0; return dr * dr + dg * dg + db * db <= thr; };
   let x0 = W, y0 = H, x1 = 0, y1 = 0;
@@ -545,28 +546,48 @@ function ieWand(ix, iy, sub) {
   const w = x1 - x0 + 1, hh = y1 - y0 + 1, id = new ImageData(w, hh);
   for (let j = 0; j < hh; j++) for (let i = 0; i < w; i++) if (sel[(y0 + j) * W + x0 + i]) { const o = (j * w + i) * 4; id.data[o] = 0; id.data[o + 1] = 255; id.data[o + 2] = 90; id.data[o + 3] = 255; }
   const t = ieCanvas(w, hh); t.getContext("2d").putImageData(id, 0, 0);
+  ieSelPush(snap);
   const m = IE.mask.getContext("2d"); m.save(); if (sub) m.globalCompositeOperation = "destination-out"; m.drawImage(t, x0, y0); m.restore();
   if (!sub) ieMaskUnion(x0, y0, x1 + 1, y1 + 1);
   ieRefresh(true); ieRender();
 }
 
+/** The corners of a text block, grown evenly by the "text frame" slider (a share of the lettering height, so small and large lettering grow alike). */
+function ieBlockPts(b) {
+  if (!IE.pad) return b.pts;
+  if (b.gp === IE.pad) return b.gpts;
+  const P = b.pts, cx = P.reduce((s, p) => s + p[0], 0) / 4, cy = P.reduce((s, p) => s + p[1], 0) / 4;
+  const e0 = [P[1][0] - P[0][0], P[1][1] - P[0][1]], e1 = [P[2][0] - P[1][0], P[2][1] - P[1][1]], l0 = Math.hypot(...e0) || 1, l1 = Math.hypot(...e1) || 1;
+  const u = [e0[0] / l0, e0[1] / l0], v = [e1[0] / l1, e1[1] / l1], d = Math.min(l0, l1) * IE.pad / 100;
+  b.gpts = P.map(p => { const su = Math.sign((p[0] - cx) * u[0] + (p[1] - cy) * u[1]) || 1, sv = Math.sign((p[0] - cx) * v[0] + (p[1] - cy) * v[1]) || 1; return [p[0] + d * (su * u[0] + sv * v[0]), p[1] + d * (su * u[1] + sv * v[1])]; });
+  b.gp = IE.pad; return b.gpts;
+}
+
 /* ------------------------------------------------------------ undo / redo --- */
-function iePushUndo(p) {
-  IE.undo.push(p); IE.redo = []; IE.edited = true;
-  const px = u => u.kind === "snap" ? (u.before.w * u.before.h + u.after.w * u.after.h) * 2 : u.before.width * u.before.height * 2;
+/** The marks (pixel mask and text blocks) as they are now – for the undo of the selection. */
+function ieSelSnap() { const m = ieCanvas(IE.w, IE.h); m.getContext("2d").drawImage(IE.mask, 0, 0); return { mask: m, box: IE.maskBox ? { ...IE.maskBox } : null, blocks: IE.blocks.map(b => ({ pts: b.pts, on: b.on })) }; }
+function ieSelSet(sn) { IE.mask = sn.mask; IE.maskBox = sn.box; IE.blocks = sn.blocks; IE.shape = null; }
+/** Remembers the marks before a change, so Ctrl+Z takes the last shape, stroke or tap back. */
+function ieSelPush(snap) { IE.undo.push({ kind: "sel", s: snap || ieSelSnap() }); IE.redo = []; ieTrimUndo(); ieRefresh(true); }
+function ieTrimUndo() {
+  const px = u => u.kind === "snap" ? (u.before.w * u.before.h + u.after.w * u.after.h) * 2 : u.kind === "sel" ? IE.w * IE.h * 2 : u.before.width * u.before.height * 2;
   let tot = IE.undo.reduce((s, u) => s + px(u), 0);
-  while (IE.undo.length > 1 && (IE.undo.length > 40 || tot > 200e6)) { tot -= px(IE.undo.shift()); }
-  ieRefresh(true);
+  while (IE.undo.length > 1 && (IE.undo.length > 60 || tot > 200e6)) tot -= px(IE.undo.shift());
+}
+const ieEditedNow = () => IE.undo.some(u => u.kind !== "sel");
+function iePushUndo(p) {
+  IE.undo.push(p); IE.redo = []; IE.edited = true; ieTrimUndo(); ieRefresh(true);
 }
 function ieApply(p, which) {
+  if (p.kind === "sel") { const cur = ieSelSnap(); ieSelSet(p.s); p.s = cur; return; }
   if (p.kind === "snap") {
     const s = p[which]; IE.base = s.base; IE.orig = s.orig; IE.w = s.w; IE.h = s.h; IE.mask = ieCanvas(s.w, s.h); IE.maskBox = null; IE.blocks = []; IE.crop = null; ieFit(); return;
   }
   const c = IE.base.getContext("2d"); c.clearRect(p.x, p.y, p[which].width, p[which].height); c.drawImage(p[which], p.x, p.y);
 }
-function ieUndo() { if (IE.busy) return; const p = IE.undo.pop(); if (!p) return; ieApply(p, "before"); IE.redo.push(p); IE.edited = IE.undo.length > 0; ieRefresh(true); ieRender(); }
-function ieRedo() { if (IE.busy) return; const p = IE.redo.pop(); if (!p) return; ieApply(p, "after"); IE.undo.push(p); IE.edited = true; ieRefresh(true); ieRender(); }
-function ieClearMask() { if (IE.mask) IE.mask.getContext("2d").clearRect(0, 0, IE.w, IE.h); IE.maskBox = null; IE.shape = null; IE.blocks = []; ieRefresh(true); ieRender(); }
+function ieUndo() { if (IE.busy) return; const p = IE.undo.pop(); if (!p) return; ieApply(p, "before"); IE.redo.push(p); IE.edited = ieEditedNow(); ieRefresh(true); ieRender(); }
+function ieRedo() { if (IE.busy) return; const p = IE.redo.pop(); if (!p) return; ieApply(p, "after"); IE.undo.push(p); IE.edited = ieEditedNow(); ieRefresh(true); ieRender(); }
+function ieClearMask() { if (ieHasSel()) ieSelPush(); if (IE.mask) IE.mask.getContext("2d").clearRect(0, 0, IE.w, IE.h); IE.maskBox = null; IE.shape = null; IE.blocks = []; ieRefresh(true); ieRender(); }
 
 /* ---------------------------------------------------- selection → server --- */
 const ieOnBlocks = () => IE.blocks.filter(b => b.on);
@@ -575,13 +596,13 @@ const ieHasSel = () => !!IE.maskBox || IE.blocks.some(b => b.on);
 function ieEffMask() {
   const on = ieOnBlocks(); if (!on.length) return IE.mask;
   const c = ieCanvas(IE.w, IE.h), x = c.getContext("2d"); x.drawImage(IE.mask, 0, 0); x.fillStyle = "#00ff5a";
-  for (const b of on) { x.beginPath(); b.pts.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath(); x.fill(); }
+  for (const b of on) { x.beginPath(); ieBlockPts(b).forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath(); x.fill(); }
   return c;
 }
 /** The exact box around the marked pixels, or null when nothing is marked. */
 function ieSelBounds(eff) {
   let r = IE.maskBox ? { ...IE.maskBox } : null;
-  for (const b of ieOnBlocks()) { const xs = b.pts.map(p => p[0]), ys = b.pts.map(p => p[1]); const q = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }; r = r ? { x0: Math.min(r.x0, q.x0), y0: Math.min(r.y0, q.y0), x1: Math.max(r.x1, q.x1), y1: Math.max(r.y1, q.y1) } : q; }
+  for (const b of ieOnBlocks()) { const qp = ieBlockPts(b), xs = qp.map(p => p[0]), ys = qp.map(p => p[1]); const q = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }; r = r ? { x0: Math.min(r.x0, q.x0), y0: Math.min(r.y0, q.y0), x1: Math.max(r.x1, q.x1), y1: Math.max(r.y1, q.y1) } : q; }
   if (!r) return null;
   const x = Math.max(0, Math.floor(r.x0)), y = Math.max(0, Math.floor(r.y0)), w = Math.min(IE.w, Math.ceil(r.x1)) - x, hh = Math.min(IE.h, Math.ceil(r.y1)) - y;
   if (w < 1 || hh < 1) return null;
@@ -656,6 +677,7 @@ async function ieRunDetect(o = {}) {
   try {
     const fd = new FormData(); fd.append("image", await ieBlob(c, "image/jpeg", 0.92), "image.jpg");
     const d = await api("/imgedit/detect", { method: "POST", body: fd });
+    if (ieHasSel() || IE.blocks.length) ieSelPush();
     IE.blocks = d.boxes.map(q => ({ pts: q.map(p => [p[0] * IE.w, p[1] * IE.h]), on: true }));
     if (!o.silent) toast(d.boxes.length ? TP(d.boxes.length, "{0} Textstelle markiert – tippe auf eine, um sie abzuwählen.", "{0} Textstellen markiert – tippe auf eine, um sie abzuwählen.") : T("Kein Text gefunden."), d.boxes.length ? "ok" : "");
     return d.boxes.length;
@@ -820,6 +842,7 @@ function ieRefresh(light) {
   if (!IE.open || !IE.bar || !IE.bar.isConnected) return;
   const off = !IE.has || !!IE.busy;
   IE.empty.hidden = IE.has;
+  IE.chip.hidden = off || !IE.undo.length || IE.undo[IE.undo.length - 1].kind !== "sel" || !ieHasSel();
   IE.cv.style.cursor = IE.tool === "hand" ? "grab" : "crosshair";
   IE.hint.textContent = IE.has ? T(IE_HINT[IE.tool]) : "";
   IE.hint.hidden = !IE.has;
@@ -848,10 +871,19 @@ function ieRefresh(light) {
   ieHud(); ieUpdateZoomLabel();
 }
 function ieField(label, ...kids) { return h("div", { class: "ie-f" }, h("label", {}, label), ...kids); }
-function ieSlider(label, key, min, max, unit, onset, off) {
+/** A slider with a small reset arrow that jumps back to the default (lit only when the value differs). */
+function ieSlider(label, key, min, max, unit, onset, off, def, hint) {
   const out = h("span", { class: "ie-v" }, IE[key] + unit);
-  return ieField(label, h("div", { class: "row" }, h("input", { type: "range", class: "grow", min, max, value: IE[key], disabled: off, "aria-label": label, oninput: e => { IE[key] = +e.target.value; out.textContent = IE[key] + unit; if (onset) onset(); } }), out));
+  const rs = h("button", { class: "ie-rs", type: "button", title: T("Auf Standard zurücksetzen"), "aria-label": T("Auf Standard zurücksetzen"), disabled: off || IE[key] === def }, "↺");
+  const inp = h("input", { type: "range", class: "grow", min, max, value: IE[key], disabled: off, "aria-label": label });
+  const set = v => { IE[key] = v; out.textContent = v + unit; rs.disabled = off || v === def; if (onset) onset(); };
+  inp.oninput = e => set(+e.target.value);
+  rs.onclick = () => { inp.value = def; set(def); };
+  const f = ieField(label, h("div", { class: "row" }, inp, out, rs));
+  if (hint) f.title = hint;
+  return f;
 }
+const ieDefSize = () => Math.max(4, Math.round(Math.min(IE.w, IE.h) * 0.02));
 function ieCheck(label, get, set, off, title) {
   return h("label", { class: "ie-chk", title }, h("input", { type: "checkbox", checked: get(), disabled: off, onchange: e => set(e.target.checked) }), h("span", {}, label));
 }
@@ -873,11 +905,9 @@ function ieSide(off) {
   if (sel) out.push(h("div", { class: "ie-seg", role: "group" },
     h("button", { class: !IE.sub ? "on" : "", disabled: off, onclick: () => { IE.sub = false; ieRefresh(); } }, "+ " + T("Hinzufügen")),
     h("button", { class: IE.sub ? "on" : "", disabled: off, onclick: () => { IE.sub = true; ieRefresh(); } }, "− " + T("Abziehen"))));
-  if (IE.tool === "wand") out.push(ieSlider(T("Toleranz"), "tol", 4, 90, "", () => lsSet("p5ieTol", IE.tol), off),
+  if (IE.tool === "wand") out.push(ieSlider(T("Toleranz"), "tol", 4, 90, "", () => lsSet("p5ieTol", IE.tol), off, 28),
     ieCheck(T("Nur zusammenhängende Fläche"), () => IE.contig, v => { IE.contig = v; lsSet("p5ieContig", v ? "1" : "0"); }, off, T("Aus: alle Stellen im Bild mit ähnlicher Farbe")));
-  if (brush) out.push(ieField(T("Pinselgröße"), h("div", { class: "row" },
-    h("input", { type: "range", class: "grow", min: 2, max: Math.max(60, Math.round(Math.max(IE.w, IE.h) / 6)), value: IE.size, disabled: off, "aria-label": T("Pinselgröße"), oninput: e => { IE.size = +e.target.value; $("#iesz").textContent = IE.size + " px"; ieRender(); } }),
-    h("span", { class: "ie-v", id: "iesz" }, IE.size + " px"))));
+  if (brush) out.push(ieSlider(T("Pinselgröße"), "size", 2, Math.max(60, Math.round(Math.max(IE.w, IE.h) / 6)), " px", ieRender, off, ieDefSize()));
   if (IE.tool === "paint" || IE.tool === "pick") out.push(ieField(T("Farbe"), h("div", { class: "row" },
     h("input", { type: "color", class: "ie-col", value: IE.color, disabled: off, "aria-label": T("Farbe"), oninput: e => { IE.color = e.target.value; } }),
     ieBtn("pick", T("Pipette"), () => ieSetTool("pick"), { disabled: off, size: 18 }),
@@ -895,9 +925,10 @@ function ieSide(off) {
   out.push(h("h3", { class: "ie-h" }, T("Entfernen")),
     det && det.ready ? h("button", { class: "btn sm ie-auto", disabled: off, onclick: () => ieRunDetect(), title: T("Findet Schrift im Bild und markiert sie – tippe danach auf eine Stelle, um sie wieder abzuwählen") }, icon("search", 15), T("Text automatisch erkennen")) : null,
     IE.blocks.length ? h("div", { class: "ie-blocks" }, h("span", {}, TP(IE.blocks.length, "{0} Textstelle", "{0} Textstellen") + (nOff ? " · " + T("{0} abgewählt", nOff) : "")),
-      h("button", { class: "btn sm ghost", disabled: off, onclick: () => { IE.blocks.forEach(b => { b.on = false; }); ieRefresh(); ieRender(); } }, T("Alle abwählen")),
-      h("button", { class: "btn sm ghost", disabled: off, onclick: () => { IE.blocks.forEach(b => { b.on = true; }); ieRefresh(); ieRender(); } }, T("Alle wählen"))) : null,
-    ieSlider(T("Rand vergrößern"), "grow", 0, 30, " px", () => lsSet("p5ieGrow", IE.grow), off),
+      h("button", { class: "btn sm ghost", disabled: off, onclick: () => { ieSelPush(); IE.blocks.forEach(b => { b.on = false; }); ieRefresh(); ieRender(); } }, T("Alle abwählen")),
+      h("button", { class: "btn sm ghost", disabled: off, onclick: () => { ieSelPush(); IE.blocks.forEach(b => { b.on = true; }); ieRefresh(); ieRender(); } }, T("Alle wählen"))) : null,
+    IE.blocks.length ? ieSlider(T("Textrahmen vergrößern"), "pad", 0, 60, " %", () => { lsSet("p5iePad", IE.pad); ieRender(); }, off, 0, T("Vergrößert die Rahmen um erkannte Schrift gleichmäßig – hilft bei Punkten über Buchstaben oder verspielten Schriften")) : null,
+    ieSlider(T("Weicher Rand beim Füllen"), "grow", 0, 30, " px", () => lsSet("p5ieGrow", IE.grow), off, 8, T("Weitet die Auswahl unsichtbar aus, damit Schatten und weiche Kanten mit verschwinden")),
     ieCheck(T("Korn angleichen"), () => IE.grain, v => { IE.grain = v; lsSet("p5ieGrain", v ? "1" : "0"); }, off, T("Fügt das Filmkorn der Umgebung wieder in die gefüllte Stelle ein, damit sie nicht zu glatt wirkt")),
     h("button", { class: "btn primary ie-go ie-rm", disabled: off || !hasSel, onclick: () => ieRunRemove(), title: T("Auswahl entfernen und aus der Umgebung füllen (Enter)") }, icon("wand", 18), T("Entfernen")),
     h("div", { class: "row wrap ie-sub" },
@@ -911,8 +942,8 @@ function ieSide(off) {
   out.push(h("h3", { class: "ie-h" }, T("Exportieren")),
     h("div", { class: "row wrap" },
       h("select", { disabled: off, "aria-label": T("Format"), onchange: e => { IE.fmt = e.target.value; ieRefresh(); } }, h("option", { value: "png", selected: IE.fmt === "png" }, "PNG"), h("option", { value: "jpg", selected: IE.fmt === "jpg" }, "JPG")),
-      IE.fmt === "jpg" ? h("input", { type: "range", class: "grow", min: 60, max: 100, value: IE.quality, disabled: off, "aria-label": T("Qualität"), oninput: e => { IE.quality = +e.target.value; $("#ieq").textContent = IE.quality + " %"; } }) : h("span", { class: "grow" }),
-      IE.fmt === "jpg" ? h("span", { class: "ie-v", id: "ieq" }, IE.quality + " %") : null),
+      h("span", { class: "grow" })),
+    IE.fmt === "jpg" ? ieSlider(T("Qualität"), "quality", 60, 100, " %", null, off, 90) : null,
     h("button", { class: "btn ie-go", disabled: off, onclick: () => ieExport(false) }, icon("download", 18), T("Auf diesem Gerät speichern")),
     IE.docs.length > 1 ? h("button", { class: "btn ie-go", disabled: off, onclick: () => ieExport(true) }, icon("download", 18), T("Alle als ZIP speichern")) : null,
     h("p", { class: "hint" }, IE.has ? T("{0} × {1} px", IE.w, IE.h) : ""),

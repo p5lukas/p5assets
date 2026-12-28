@@ -35,14 +35,12 @@ function iefxGlow(eff, box, scale) {
 /** Particles (colour of the pixel they come from) and the separate marked places (centre and radius, for the opening circle). */
 function iefxSample(base, eff, box) {
   const bw = box.x1 - box.x0, bh = box.y1 - box.y0, k = Math.min(1, 220 / Math.max(bw, bh)), w = Math.max(1, Math.round(bw * k)), h = Math.max(1, Math.round(bh * k));
-  const m = ieCanvas(w, h), b = ieCanvas(w, h);
+  const m = ieCanvas(w, h);
   m.getContext("2d").drawImage(eff, box.x0, box.y0, bw, bh, 0, 0, w, h);
-  b.getContext("2d").drawImage(base, box.x0, box.y0, bw, bh, 0, 0, w, h);
-  const md = m.getContext("2d").getImageData(0, 0, w, h).data, bd = b.getContext("2d").getImageData(0, 0, w, h).data;
-  const pts = [], lab = new Int32Array(w * h), comps = [];
+  const md = m.getContext("2d").getImageData(0, 0, w, h).data;
+  const lab = new Int32Array(w * h), comps = [];
   for (let i = 0; i < w * h; i++) {
     if (md[i * 4 + 3] < 128) continue;
-    if (Math.random() < 0.09) pts.push({ x: box.x0 + (i % w + Math.random()) / k, y: box.y0 + (((i / w) | 0) + Math.random()) / k, c: [bd[i * 4], bd[i * 4 + 1], bd[i * 4 + 2]] });
     if (lab[i]) continue;
     const id = comps.length + 1, st = [i]; lab[i] = id;
     let x0 = w, y0 = h, x1 = 0, y1 = 0, n = 0;
@@ -57,11 +55,58 @@ function iefxSample(base, eff, box) {
     comps.push({ n, cx: box.x0 + (x0 + x1 + 1) / 2 / k, cy: box.y0 + (y0 + y1 + 1) / 2 / k, r: Math.hypot(x1 - x0 + 1, y1 - y0 + 1) / 2 / k });
   }
   comps.sort((a, b) => b.n - a.n);
-  const parts = pts.sort(() => Math.random() - 0.5).slice(0, 650).map(p => {
-    const c = comps[0], dx = p.x - (c ? c.cx : p.x), dy = p.y - (c ? c.cy : p.y), len = Math.hypot(dx, dy) || 1;
-    return { ...p, vx: dx / len * (14 + Math.random() * 22) + (Math.random() - .5) * 10, vy: dy / len * (10 + Math.random() * 16) - 8 - Math.random() * 18, delay: Math.random() * 1.6, size: 1.4 + Math.random() * 1.8 };
-  });
-  return { parts, comps: comps.slice(0, 24) };
+  return { comps: comps.slice(0, 24) };
+}
+
+
+/** Where the particles may float: the marks, blurred outwards (the density falls off towards the outside), with the colours of the picture underneath. */
+function iefxZone(base, eff, box) {
+  const bw = box.x1 - box.x0, bh = box.y1 - box.y0, pad = Math.max(16, 0.12 * Math.max(bw, bh));
+  const zb = { x0: box.x0 - pad, y0: box.y0 - pad, x1: box.x1 + pad, y1: box.y1 + pad };
+  const k = Math.min(1, 240 / Math.max(zb.x1 - zb.x0, zb.y1 - zb.y0)), zw = Math.max(1, Math.round((zb.x1 - zb.x0) * k)), zh = Math.max(1, Math.round((zb.y1 - zb.y0) * k));
+  const z = ieCanvas(zw, zh), zc = z.getContext("2d");
+  zc.shadowColor = "#fff"; zc.shadowBlur = Math.max(2, pad * k * 1.3);
+  zc.drawImage(eff, box.x0, box.y0, bw, bh, pad * k, pad * k, bw * k, bh * k);
+  const c = ieCanvas(zw, zh); c.getContext("2d").drawImage(base, zb.x0, zb.y0, zb.x1 - zb.x0, zb.y1 - zb.y0, 0, 0, zw, zh);
+  return { zb, zk: k, zw, zh, zd: zc.getImageData(0, 0, zw, zh).data, cd: c.getContext("2d").getImageData(0, 0, zw, zh).data, pool: [] };
+}
+function iefxSpawn(fx, r, t) {
+  const { z, x, y } = IE.view, zb = fx.zb;
+  for (let n = 0; n < 12; n++) {
+    const ix = (r.x0 + Math.random() * (r.x1 - r.x0) - x) / z, iy = (r.y0 + Math.random() * (r.y1 - r.y0) - y) / z;
+    const u = Math.floor((ix - zb.x0) * fx.zk), v = Math.floor((iy - zb.y0) * fx.zk);
+    if (u < 0 || v < 0 || u >= fx.zw || v >= fx.zh) continue;
+    const o = (v * fx.zw + u) * 4;
+    if (Math.random() * 255 > fx.zd[o + 3]) continue;
+    return { x: ix, y: iy, c: [fx.cd[o], fx.cd[o + 1], fx.cd[o + 2]], t0: t, die: t + 2.5 + Math.random() * 2.5, ph: Math.random() * 6.28, sz: 1.4 + Math.random() * 1.8 };
+  }
+  return null;
+}
+/** Particles hover over the whole marked area (also the part that is visible when zoomed in) until the result is there; they get denser with time and progress. */
+function iefxParticles(ctx, fx, t, dens, mul) {
+  const { z, x, y } = IE.view, zb = fx.zb;
+  const r = { x0: Math.max(0, x + zb.x0 * z), y0: Math.max(0, y + zb.y0 * z), x1: Math.min(IE.cw, x + zb.x1 * z), y1: Math.min(IE.ch, y + zb.y1 * z) };
+  if (r.x1 <= r.x0 || r.y1 <= r.y0) return;
+  const pool = fx.pool, target = Math.round(Math.min(900, Math.max(60, (r.x1 - r.x0) * (r.y1 - r.y0) / 500)) * dens);
+  let budget = 260;
+  for (let i = 0; i < pool.length; i++) {
+    const p = pool[i], sx = x + p.x * z, sy = y + p.y * z;
+    if (t >= p.die || sx < r.x0 - 20 || sx > r.x1 + 20 || sy < r.y0 - 20 || sy > r.y1 + 20) { pool[i] = budget-- > 0 ? iefxSpawn(fx, r, t) : null; }
+  }
+  fx.pool = pool.filter(Boolean);
+  while (fx.pool.length < target && budget-- > 0) { const p = iefxSpawn(fx, r, t); if (p) fx.pool.push(p); }
+  if (fx.pool.length > target) fx.pool.length = target;
+  iefxDrawPool(ctx, fx, t, mul);
+}
+function iefxDrawPool(ctx, fx, t, mul) {
+  const { z, x, y } = IE.view;
+  for (const p of fx.pool) {
+    const age = t - p.t0, a = Math.min(1, age / 0.4, (p.die - t) / 0.6) * 0.9 * mul;
+    if (a <= 0) continue;
+    const px = x + p.x * z + Math.sin(p.ph + t * 0.9) * 7, py = y + p.y * z + Math.cos(p.ph * 1.3 + t * 0.7) * 7 - age * 4;
+    ctx.fillStyle = `rgba(${Math.min(255, p.c[0] + 60)},${Math.min(255, p.c[1] + 90)},${Math.min(255, p.c[2] + 60)},${a})`;
+    ctx.fillRect(px, py, p.sz, p.sz);
+  }
 }
 
 /** Prepares the animation for one fill (box = box of the marks in image pixels). */
@@ -70,7 +115,7 @@ function iefxStart(base, eff, b) {
   const box = { x0: Math.max(0, b.x0 - pad), y0: Math.max(0, b.y0 - pad), x1: Math.min(IE.w, b.x1 + pad), y1: Math.min(IE.h, b.y1 + pad) };
   const scale = Math.min(1, 900 / Math.max(box.x1 - box.x0, box.y1 - box.y0));
   const s = iefxSample(base, eff, box);
-  return { t0: performance.now(), box, scale, ph: iefxPlaceholder(base, eff, box, scale), glow: iefxGlow(eff, box, scale), mask: ieGrab(eff, box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0), ...s };
+  return { t0: performance.now(), box, scale, ph: iefxPlaceholder(base, eff, box, scale), glow: iefxGlow(eff, box, scale), mask: ieGrab(eff, box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0), ...s, ...iefxZone(base, eff, box) };
 }
 
 const iefxReduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -116,12 +161,8 @@ function iefxBusy(ctx) {
   const d = Math.max(1 - Math.exp(-t / 1.3), prog);                       // the content melts away; progress can only speed it up
   const c = iefxLayer(); iefxShape(c, fx);
   ctx.save(); ctx.globalAlpha = Math.min(1, d * 1.15); ctx.drawImage(iefxTmp, 0, 0, IE.cw, IE.ch); ctx.restore();
-  for (const p of fx.parts) {                                              // particles drift outwards and fade
-    const u = t - p.delay; if (u < 0 || u > 2.6) continue;
-    const px = x + (p.x + p.vx * u) * z, py = y + (p.y + p.vy * u + 6 * u * u) * z, a = Math.max(0, 1 - u / 2.6);
-    ctx.fillStyle = `rgba(${Math.min(255, p.c[0] + 60)},${Math.min(255, p.c[1] + 90)},${Math.min(255, p.c[2] + 60)},${a * 0.9})`;
-    ctx.fillRect(px, py, p.size, p.size);
-  }
+  fx.tlast = t;
+  iefxParticles(ctx, fx, t, 0.3 + 0.7 * Math.max(1 - Math.exp(-t / 7), prog), 1);
 }
 
 /** The result is in: a soft circle opens in every marked place and shows the new picture; its edge glows for a moment. */
@@ -139,5 +180,6 @@ function iefxReveal(ctx) {
     c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.fill();
   }
   ctx.drawImage(iefxTmp, 0, 0, IE.cw, IE.ch);
+  iefxDrawPool(ctx, fx, fx.tlast || 0, 1 - k);
   iefxGlowDraw(ctx, fx, (1 - k) * 0.9);
 }
