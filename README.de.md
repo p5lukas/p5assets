@@ -21,7 +21,7 @@ Ein schlanker Docker-Container im Matrix-Look. Er vergleicht deine Bibliotheken 
 
 </div>
 
-> **Neu in 0.12:** ein **Bildeditor** (Pinsel-Symbol in der Kopfzeile): Text, Logos und Schauspielernamen aus Postern entfernen – inhaltsbasiert gefüllt (LaMa oder MI-GAN, du wählst), automatische Texterkennung, Auswahl per Lasso / Rechteck / Ellipse / Pinsel, Farbpinsel mit Pipette, Zoom, Rückgängig und Export auf deinen Rechner.
+> **Neu in 0.12:** ein **Bildeditor** (Pinsel-Symbol in der Kopfzeile): Text, Logos und Schauspielernamen aus Postern entfernen – inhaltsbasiert gefüllt (LaMa), automatische Texterkennung, Auswahl per Lasso / Rechteck / Ellipse / Pinsel / Zauberstab, Zuschneiden und Erweitern, mehrere Bilder auf einmal – und er öffnet sich dort, wo du ihn brauchst: in der Suche, der Vorschau und im Poster-Builder.
 >
 > *0.11:* eine **Statistikseite**, eine **„Bald erscheinend“-Leiste**, ein **Webhook** für Sonarr/Radarr, eine **Diagnoseseite**, **Sicherung und Wiederherstellung** und mehr.
 >
@@ -134,10 +134,13 @@ Das Diagramm-Symbol in der Kopfzeile öffnet eine Seite mit einem Ring „Woher 
 
 ### Bildeditor
 Das Pinsel-Symbol in der Kopfzeile öffnet einen Bildeditor für das, was du sonst in Photopea oder Photoshop machst: **fremdsprachigen Titel, Logos und Schauspielernamen von einem Poster entfernen**, um danach eigene daraufzusetzen (Poster-Builder). Bild laden (wählen, hineinziehen oder einfügen), markieren, was weg soll, **Entfernen** drücken – die Stelle wird aus ihrer Umgebung gefüllt. Export als PNG oder JPG auf deinen eigenen Rechner.
-- **Auswahl:** Rechteck, Ellipse, Lasso oder Maskenpinsel (hinzufügen / abziehen), „Rand vergrößern“, damit Schatten und weiche Kanten mit verschwinden. **Text automatisch erkennen** markiert die Schrift für dich; prüfe sie und ziehe ab, was bleiben soll.
-- **Zwei Engines, du wählst bei jeder Bearbeitung:** **LaMa** (beste Qualität, ~200 MB) und **MI-GAN** (schnell, ~28 MB). Sie laufen auf der CPU deines Servers. Jedes Modell wird einmal von Hugging Face geladen (feste Version, Größe und Prüfsumme werden geprüft) nach `/config/models` – oder du kopierst die Dateien selbst dorthin. Lizenzen: LaMa Apache-2.0, MI-GAN MIT, PaddleOCR-Texterkennung Apache-2.0.
+- **Wo du ihn findest:** außer über das Pinsel-Symbol in der Kopfzeile hat jedes Suchergebnis einen kleinen Pinsel (erst bearbeiten, dann übernehmen), die Poster-Vorschau hat **Bearbeiten**, die Meldung nach einem Upload bietet **Bearbeiten** an, und im Poster-Builder gibt es **Bearbeiten** am Hintergrund. Der Editor öffnet sich über dem, was du gerade tust; **Prüfen & speichern** zeigt Vorher und Nachher, danach wird das Ergebnis zum Poster (das alte kommt wie immer in den Papierkorb) oder zum Hintergrund im Builder.
+- **Auswahl:** Rechteck, Ellipse, Lasso, Maskenpinsel oder **Zauberstab** (farbähnliche Fläche, mit Toleranz), hinzufügen / abziehen, „Rand vergrößern“, damit Schatten und weiche Kanten mit verschwinden. **Text automatisch erkennen** markiert die Schrift für dich; **tippe auf eine markierte Textstelle, um sie abzuwählen** (nochmal tippen wählt sie wieder an). „Korn angleichen“ bringt das Filmkorn der Umgebung wieder in die gefüllte Stelle.
+- **Zuschneiden und Erweitern:** Rahmen mit Frei, 2:3, 3:2, 16:9, 9:16 oder 1:1 und einer Ausgabebreite (1000 px für Plex-Poster …). Mit „über den Rand hinaus erweitern“ darf der Rahmen größer als das Bild sein; der neue Rand wird aus dem Bild gefüllt.
+- **Mehrere Bilder:** viele Bilder laden, über die Vorschauleiste wechseln, Zuschneiden und Text entfernen auf **alle** zugleich anwenden, jedes prüfen, alle als ZIP exportieren.
+- **Engine:** **LaMa** (~200 MB, läuft auf der CPU deines Servers). Die Modelle werden einmal von Hugging Face geladen (feste Version, Größe und Prüfsumme werden geprüft) nach `/config/models` – oder du kopierst die Dateien selbst dorthin. „Prüfen“ kontrolliert eine Datei erneut, „Aktualisieren“ erscheint, wenn eine neuere festgelegte Version mitgeliefert wird. Lizenzen: LaMa Apache-2.0, PaddleOCR-Texterkennung Apache-2.0.
 - **Malen:** ein Pinsel mit beliebiger Farbe, Pipette und „Mit Farbe füllen“ – praktisch bei einfarbigem Hintergrund.
-- **Zoom und Verschieben** mit Mausrad, Pinch oder zwei Fingern (auch auf iPhone/iPad), Rückgängig/Wiederholen, Auge gedrückt halten zum Vergleich mit dem Original. Kürzel: `R` `E` `L` `M` `B` `I` `H`, `[` `]` Pinselgröße, `Enter` entfernen, `Esc` aufheben, `Strg+Z`.
+- **Zoom und Verschieben** mit Mausrad, Pinch oder zwei Fingern (auch auf iPhone/iPad), Rückgängig/Wiederholen, ein **Vorher/Nachher-Schieber** zum Vergleich mit dem Original. Kürzel: `R` `E` `L` `M` `W` `B` `I` `C` `H` `V`, `[` `]` Pinselgröße, `Enter` entfernen, `Esc` aufheben, `Strg+Z`.
 - Das Bild bleibt in deinem Browser; nur der Ausschnitt, den du füllen lässt (und für die Texterkennung eine verkleinerte Kopie), geht an deinen eigenen p5assets-Server. Außer dem einmaligen Modell-Download verlässt nichts dein Netzwerk.
 
 <img src="docs/images/image-editor.png" alt="Bildeditor mit automatisch erkanntem Text" width="760">

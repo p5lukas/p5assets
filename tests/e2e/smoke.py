@@ -178,8 +178,52 @@ def browse(url: str, problems: list[str]) -> None:
                     problems.append(f"{tag} editor: zoom failed")
                 page.evaluate("ieFit(); ieRefresh()")
                 overflow("editor with image")
+                # magic wand, crop to a format, tap-to-deselect text blocks, compare slider, queue, ZIP
+                page.evaluate("IE.tool = 'wand'; ieWand(5, 5, false)")
+                if not page.evaluate("!!IE.maskBox"):
+                    problems.append(f"{tag} editor: magic wand selected nothing")
+                page.evaluate("ieClearMask(); IE.tool = 'crop'; IE.ratio = '1:1'; ieCropInit()")
+                page.evaluate("ieCropApply()")
+                if page.evaluate("[IE.w, IE.h]") != [600, 600]:
+                    problems.append(f"{tag} editor: crop 1:1 gave {page.evaluate('[IE.w, IE.h]')}")
+                page.evaluate("ieUndo()")
+                if page.evaluate("[IE.w, IE.h]") != [600, 900]:
+                    problems.append(f"{tag} editor: undo of the crop failed")
+                page.evaluate("IE.blocks = [{ pts: [[50, 50], [200, 50], [200, 100], [50, 100]], on: true }]; IE.tool = 'rect'; ieRefresh(); ieRender()")
+                gx, gy = px(120, 75)
+                page.mouse.click(gx, gy)
+                if page.evaluate("IE.blocks[0].on") is not False:
+                    problems.append(f"{tag} editor: a tap did not deselect the text block")
+                page.mouse.click(gx, gy)
+                if page.evaluate("IE.blocks[0].on") is not True:
+                    problems.append(f"{tag} editor: a second tap did not reselect the text block")
+                page.evaluate("IE.blocks = []; ieRefresh()")
+                page.evaluate("IE.tool = 'paint'; IE.edited = true; ieRefresh()")
+                page.evaluate("IE.cmp = true; ieRender(); IE.cmp = false; ieRender()")
+                page.evaluate("iePick()")
+                page.set_input_files("#picker", {"name": "u.png", "mimeType": "image/png", "buffer": mock_servers.jpg("Zwei", (500, 700))})
+                page.wait_for_selector(".ie-doc.on:nth-of-type(2)")
+                if page.evaluate("IE.docs.length") != 2:
+                    problems.append(f"{tag} editor: second image did not join the queue")
+                overflow("editor queue")
+                zip_ok = page.evaluate("(() => { const z = ieZip([{ name: 'a.txt', data: new Uint8Array([1, 2, 3]) }]); return z.size > 60; })()")
+                if not zip_ok:
+                    problems.append(f"{tag} editor: ZIP build failed")
                 page.click("button.btn.tb:has(.lbl)")            # back to the dashboard
                 page.wait_for_selector(".card")
+                # the editor as an overlay (from a search dialog, preview or the poster builder), review step, hand-back
+                page.evaluate("IE.docs = []; IE.cur = -1; IE.has = false; window.__saved = 0")
+                page.evaluate("""(async () => { const c = document.createElement('canvas'); c.width = 300; c.height = 450; c.getContext('2d').fillRect(0, 0, 300, 450);
+                  const b = await new Promise(r => c.toBlob(r, 'image/png')); imgEditOpen({ src: b, name: 'x', title: 'Titel – Poster', onSave: async () => { window.__saved++; } }); })()""")
+                page.wait_for_selector(".ie-overlay .ie-save")
+                overflow("editor overlay")
+                page.click(".ie-overlay .ie-save")
+                page.wait_for_selector(".ie-review")
+                overflow("editor review")
+                page.click(".ie-review .btn.primary")
+                page.wait_for_selector(".ie-overlay", state="detached")
+                if page.evaluate("window.__saved") != 1:
+                    problems.append(f"{tag} editor overlay: result was not handed back")
                 # a movie preview and a series drawer
                 page.locator(".card.movie .poster").first.click()
                 page.wait_for_timeout(600)

@@ -21,7 +21,7 @@ A small Docker container with a Matrix look. It compares your libraries with you
 
 </div>
 
-> **New in 0.12:** an **image editor** (brush symbol in the header): remove text, logos and actor names from posters with a content-aware fill (LaMa or MI-GAN, your choice), automatic text detection, lasso / rectangle / ellipse / brush selection, colour brush with pipette, zoom, undo, and export to your computer.
+> **New in 0.12:** an **image editor** (brush symbol in the header): remove text, logos and actor names from posters with a content-aware fill (LaMa), automatic text detection, lasso / rectangle / ellipse / brush / magic wand selection, crop and extend, several images at once, and it opens right where you need it: in the search results, the preview and the poster builder.
 >
 > *0.11:* a **statistics page**, a **“Coming soon” strip**, a **webhook** for Sonarr/Radarr, a **diagnosis page**, **backup and restore**, and more.
 >
@@ -132,10 +132,13 @@ The chart symbol in the header opens a page with a ring of where your posters co
 
 ### Image editor
 The brush symbol in the header opens an image editor for things you otherwise do in Photopea or Photoshop: **remove the foreign-language title, logos and actor names** from a poster, so that you can put your own on it afterwards (poster builder). Load a picture (choose, drag & drop or paste), mark what should go and press **Remove**; the area is filled from its surroundings. Export as PNG or JPG to your own computer.
-- **Selection:** rectangle, ellipse, lasso or mask brush (add / subtract), “grow edge” so that shadows and soft edges disappear too. **Detect text automatically** marks the lettering for you; check it, subtract what should stay.
-- **Two engines, you choose per edit:** **LaMa** (best quality, ~200 MB) and **MI-GAN** (fast, ~28 MB). They run on the CPU of your server. Each model is downloaded once from Hugging Face (fixed version, size and checksum are checked) into `/config/models` – or copy the files there yourself. Licenses: LaMa Apache-2.0, MI-GAN MIT, PaddleOCR text detector Apache-2.0.
+- **Where you find it:** besides the brush symbol in the header, every search result has a small brush (edit first, then use), the poster preview has **Edit**, the toast after an upload offers **Edit**, and the poster builder has **Edit** on the background. The editor opens over what you were doing; **Check & save** shows before and after, then the result becomes the poster (the old one goes to the trash as usual) or the builder's background.
+- **Selection:** rectangle, ellipse, lasso, mask brush or **magic wand** (colour-similar area, with tolerance), add / subtract, “grow edge” so that shadows and soft edges disappear too. **Detect text automatically** marks the lettering for you; **tap a marked text area to deselect it** (tap again to select it). “Match grain” puts the film grain of the surroundings back into the filled area.
+- **Crop and extend:** frame with free, 2:3, 3:2, 16:9, 9:16 or 1:1 and an output width (1000 px for Plex posters …). With “extend beyond the edge” the frame may be larger than the picture; the new edge is filled from the picture.
+- **Several images:** load many pictures, switch with the thumbnail strip, apply crop and text removal to **all** of them in one go, check each, export all as a ZIP.
+- **Engine:** **LaMa** (~200 MB, runs on the CPU of your server). The models are downloaded once from Hugging Face (fixed version, size and checksum are checked) into `/config/models` – or copy the files there yourself. “Verify” re-checks a file, “Update” appears when a newer pinned version is shipped. Licenses: LaMa Apache-2.0, PaddleOCR text detector Apache-2.0.
 - **Paint:** a brush with any colour, a pipette and “fill with colour” – handy when the background is plain.
-- **Zoom and pan** with the mouse wheel, pinch or two fingers (also on iPhone/iPad), undo/redo, hold the eye button to compare with the original. Shortcuts: `R` `E` `L` `M` `B` `I` `H`, `[` `]` brush size, `Enter` remove, `Esc` clear, `Ctrl+Z`.
+- **Zoom and pan** with the mouse wheel, pinch or two fingers (also on iPhone/iPad), undo/redo, a **before/after slider** to compare with the original. Shortcuts: `R` `E` `L` `M` `W` `B` `I` `C` `H` `V`, `[` `]` brush size, `Enter` remove, `Esc` clear, `Ctrl+Z`.
 - The picture stays in your browser; only the section you let fill (and, for text detection, a shrunk copy) goes to your own p5assets server. Nothing leaves your network except the one-time model download.
 
 <img src="docs/images/image-editor.png" alt="Image editor with automatically detected text" width="760">

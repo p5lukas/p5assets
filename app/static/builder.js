@@ -344,6 +344,15 @@ function makeBuilder(opts) {
     if (!f) { toast(T("Keine Bilder gefunden"), "bad"); return; }
     const u = URL.createObjectURL(f); setBg(key, { url: u, preview: u, name: f.name, file: f });
   };
+  /** Edit the background (remove a logo or text first, crop …); the result becomes the background, nothing is saved yet. */
+  const bgEdit = (key) => {
+    const bg = P[key].bg;
+    if (!bg) { toast(T("Wähle zuerst ein Hintergrundbild."), "bad"); return; }
+    const s = slots.find(x => x.key === key);
+    imgEditOpen({ src: bg.file || proxied(bg.url), name: bg.name || titleOf(key) || "bild", title: `${titleOf(key) || it.title} – ${T("Hintergrund")}`, saveLabel: T("Als Hintergrund übernehmen"),
+      onSave: async (blob, filename) => { const f = new File([blob], filename, { type: blob.type }), u = URL.createObjectURL(f); await setBg(key, { url: u, preview: u, name: filename, file: f, source: bg.source }, P[key].fit); } });
+    void s;
+  };
   // A set (ZIP, folder, several pictures): the review dialog assigns the files to the tiles; they become the backgrounds, nothing is saved yet
   const tileOfRow = r => col ? (r.collection_id ? "__col" : r.item_id) : r.slot;
   const setBuilder = { hasBg: r => !!(P[tileOfRow(r)] && P[tileOfRow(r)].bg), oldUrl: r => { const b = P[tileOfRow(r)] && P[tileOfRow(r)].bg; return b ? proxied(b.preview || b.url) : null; }, apply: async (sid, rows) => {
@@ -770,6 +779,7 @@ function makeBuilder(opts) {
       h("div", { class: "hover" }, h("div", { class: "ovbtns" },
         ov("search", T("Online suchen"), () => bgOnline(s.key)),
         ov("upload", T("Datei wählen"), () => pickFiles(files => bgFromFile(s.key, files), false)),
+        ov("brush", T("Bearbeiten"), () => bgEdit(s.key)),
         ov("eye", T("Vorschau"), () => zoom(s.key)),
         multi ? ov("copy", T("Für alle übernehmen"), () => bgForAll(s.key)) : null)));
     const act = (name, label, fn) => h("button", { class: "btn sm bempty-btn", type: "button", title: label, "aria-label": label, onclick: e => { e.stopPropagation(); selectSlot(s.key); fn(); } }, icon(name, 14), h("span", {}, label));

@@ -137,22 +137,29 @@ async function api(path, opts = {}) {
   return data;
 }
 
-function toast(msg, kind = "", action = null) {
+function toast(msg, kind = "", action = null, action2 = null) {
   const t = h("div", { class: "toast " + kind }, msg,
-    action ? h("button", { class: "tbtn", onclick: async () => { t.remove(); await action.fn(); } }, action.label) : null);
+    action ? h("button", { class: "tbtn", onclick: async () => { t.remove(); await action.fn(); } }, action.label) : null,
+    action2 ? h("button", { class: "tbtn", onclick: async () => { t.remove(); await action2.fn(); } }, action2.label) : null);
   $("#toasts").append(t);
   setTimeout(() => t.remove(), action ? 9000 : kind === "bad" ? 6000 : 3200);
 }
 /** "Ersetzt ✓ [Rückgängig]": the previous poster is in the trash for 30 days, one tap brings it back. */
-function undoToast(msg, r, draw) {
-  toast(msg, "ok", r && r.trash ? { label: T("Rückgängig"), fn: async () => {
+function undoToast(msg, r, draw, edit = null) {
+  const undo = r && r.trash ? { label: T("Rückgängig"), fn: async () => {
     try {
       const res = await api(`/trash/${r.trash}/restore`, { method: "POST" });
       toast(T("Wiederhergestellt ✓"), "ok");
       if (res.item) { S.rain.add(res.item.id + "|poster"); draw ? draw(res.item) : loadItems().then(renderGrid); }
       else loadItems().then(renderGrid);
     } catch (e) { toast(e.message, "bad"); }
-  } } : null);
+  } } : null;
+  const ed = edit ? { label: T("Bearbeiten"), fn: edit } : null;
+  toast(msg, "ok", undo || ed, undo ? ed : null);
+}
+/** Opens the image editor on a picture for one slot of a title; the result replaces the poster (the old one goes to the trash as usual). */
+function editForSlot(it, slot, draw, src, name) {
+  imgEditOpen({ src, name, title: `${it.title} – ${slotLabel(slot, it.type)}`, saveLabel: T("Als Poster speichern"), onSave: ieSaveToSlot(it, slot, draw) });
 }
 const busy = async (btn, fn) => {
   const old = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
@@ -1586,6 +1593,7 @@ function openPreview(it, key, draw) {
           it.folder ? h("button", { class: "btn sm primary", onclick: pick }, exists ? T("Ersetzen") : T("Hochladen")) : null,
           draw && it.folder && !exists && sl.plex_thumb ? h("button", { class: "btn sm", onclick: () => { close(); takePlexPoster(it, key, draw); } }, T("Plex-Poster übernehmen")) : null,
           draw && it.folder ? h("button", { class: "btn sm", onclick: () => { close(); searchOnline(it, key, draw); } }, T("Online suchen")) : null,
+          draw && it.folder && exists ? h("button", { class: "btn sm", title: T("Text, Logos oder Namen entfernen, zuschneiden …"), onclick: () => { close(); editForSlot(it, key, draw, `/api/download/${it.id}/${key}`, it.title); } }, icon("brush", 14), T("Bearbeiten")) : null,
           draw && it.folder && builderOpener(it, key, draw) ? h("button", { class: "btn sm", title: T("Poster selbst bauen: textloses Poster, Logo oder Titel und Staffeltext"), onclick: () => { const b = builderOpener(it, key, draw); close(); b(); } }, icon("build", 14), T("Bauen")) : null,
           exists && !touch ? h("button", { class: "btn sm", onclick: () => downloadSlot(it, key) }, icon("download", 14), T("Herunterladen")) : null,
           draw && exists && it.type === "show" ? h("button", { class: "btn sm", onclick: () => { close(); openApplyAll(it, key, draw); } }, T("Auf alle …")) : null,
@@ -1905,7 +1913,7 @@ async function uploadSlot(it, slot, files, draw, origin) {
   busyTile(key, true);
   try {
     const r = await api(`/items/${it.id}/${slot}/upload${origin ? "?origin=" + encodeURIComponent(origin) : ""}`, { method: "POST", body: fd });
-    undoToast(T("Ersetzt ✓"), r, draw);
+    undoToast(T("Ersetzt ✓"), r, draw, () => editForSlot(it, slot, draw, `/api/download/${it.id}/${slot}`, imgs[0].file.name));
     S.rain.add(key);
     draw(r.item);
   } catch (e) { toast(e.message, "bad"); } finally { busyTile(key, false); }
@@ -2004,6 +2012,14 @@ async function searchOnline(it, slot, draw, opts = {}) {      // opts.pick(img):
         try { const res = await api(`/items/${it.id}/${slot}/url`, { json: { url: img.url } }); undoToast(T("Übernommen ✓"), res, draw); m.close(); S.rain.add(it.id + "|" + slot); draw(res.item); }
         catch (e) { p.classList.remove("busy"); toast(e.message, "bad"); }
       } }, h("img", { loading: "lazy", src: src(img.preview || img.url) }),
+        !opts.apply && !opts.collection && img.url ? h("button", { class: "pickedit", type: "button", title: T("Erst bearbeiten, dann übernehmen"), "aria-label": T("Bearbeiten"), onclick: ev => {
+          ev.stopPropagation();
+          imgEditOpen({ src: src(img.url), name: img.label || img.source || it.title, title: `${it.title} – ${slotLabel(slot, it.type)}`, saveLabel: T("Übernehmen"),
+            onSave: async (blob, filename) => {
+              if (opts.pick) { const file = new File([blob], filename, { type: blob.type }); opts.pick({ url: URL.createObjectURL(file), preview: URL.createObjectURL(file), source: T("Bildbearbeitung"), name: filename, file }); m.close(); return; }
+              await ieSaveToSlot(it, slot, draw)(blob, filename); m.close();
+            } });
+        } }, icon("brush", 15)) : null,
         h("span", {}, kind === "poster" ? img.source + (chosen.size > 1 ? " · " + short(img.scope) : "") : img.label || img.source, img.width ? h("b", {}, `${img.width}×${img.height}`) : ""));
       return p;
     };

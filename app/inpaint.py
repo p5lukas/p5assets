@@ -1,10 +1,8 @@
-"""Remove things from a picture and fill the place from the surroundings ("content-aware fill") with a neural network of your choice:
+"""Remove things from a picture and fill the place from the surroundings ("content-aware fill") with the LaMa network (ONNX, ~200 MB).
 
-* ``lama``  – LaMa (ONNX, ~200 MB): the best quality for text, logos and objects on photos and gradients.
-* ``migan`` – MI-GAN (ONNX, ~28 MB): fast and light, a bit simpler than LaMa.
-
-The models are downloaded once into ``/config/models`` (or put there by hand). I tried a classic PatchMatch fill as a third engine: on real posters it smeared
-large areas into soft boxes, lost the film grain and was slow, so it is not included.
+The model is downloaded once into ``/config/models`` (or put there by hand). A classic PatchMatch fill was tried and dropped: on real posters it smeared
+large areas into soft boxes, lost the film grain and was slow. MI-GAN was dropped because LaMa is fast enough and cleaner. After the fill the film grain of the
+surroundings is added again, so the filled place does not look too smooth.
 The picture and the mask (white = remove) come in, the picture with the filled place goes out; everything outside the (slightly grown) mask stays as it was.
 The engines run on a crop around each group of marks, the result is blended back with a soft edge, so a small mark on a large picture stays sharp."""
 from __future__ import annotations
@@ -32,21 +30,15 @@ MODELS: dict[str, dict] = {
         "sha256": "1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6",
         "url": f"{HF}/Carve/LaMa-ONNX/resolve/c3c0c9e468934d62e79c329e35d82dd09ff8c444/lama_fp32.onnx",
     },
-    "migan": {
-        "file": "migan_pipeline_v2.onnx", "size": 28079181, "license": "MIT", "source": "huggingface.co/andraniksargsyan/migan",
-        "sha256": "6f1f3530a1a2324b19752018ce756088b07973cda8d7d890034ace5c8a48c40b",
-        "url": f"{HF}/andraniksargsyan/migan/resolve/406830d0fa60666da0071c342ad2fbc8f30c5c64/migan_pipeline_v2.onnx",
-    },
     "detect": {
         "file": "ch_PP-OCRv4_det.onnx", "size": 4745517, "license": "Apache-2.0", "source": "huggingface.co/Heliosoph/paddleocr-v4-det-onnx (PaddleOCR)",
         "sha256": "30a86f5731181461d08021402766601e4302a9b9b9666be8aff402696339cdff",
         "url": f"{HF}/Heliosoph/paddleocr-v4-det-onnx/resolve/e8454256830dd5e4eb08f9e6f6d8b84d7d1c9dab/ch_PP-OCRv4_det.onnx",
     },
 }
-ENGINES = ("lama", "migan")
+ENGINES = ("lama",)
 GROW_MAX = 40
 MAX_PIXELS = 24_000_000
-MIGAN_MAX_SIDE = 768
 IDLE_UNLOAD = 300                 # seconds after which a loaded model is released again (memory)
 
 
@@ -81,12 +73,53 @@ def model_ready(model_id: str) -> bool:
         return False
 
 
+def _marker(model_id: str) -> Path:
+    return model_path(model_id).with_suffix(".sha256")
+
+
+def model_state(model_id: str) -> str:
+    """``missing``, ``ready`` or ``outdated`` (the file was verified earlier, but p5assets now expects another version of the model)."""
+    if not model_ready(model_id):
+        return "missing"
+    try:
+        seen = _marker(model_id).read_text().strip()
+    except OSError:
+        return "ready"                  # put there by hand: it is used as it is ("Check model" compares the checksum)
+    return "ready" if seen == MODELS[model_id]["sha256"] else "outdated"
+
+
+def verify(model_id: str) -> bool:
+    """Compares the checksum of the file with the expected one (about a second for the big model); a good file gets its marker."""
+    if not model_ready(model_id):
+        return False
+    digest = hashlib.sha256()
+    with model_path(model_id).open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 22), b""):
+            digest.update(chunk)
+    ok = digest.hexdigest() == MODELS[model_id]["sha256"]
+    if ok:
+        _marker(model_id).write_text(digest.hexdigest())
+    return ok
+
+
+LEGACY = ("migan_pipeline_v2.onnx", "migan.onnx")
+
+
+def cleanup() -> None:
+    """Removes leftovers: half downloads and the MI-GAN model of version 0.12.0 (the engine was dropped)."""
+    d = models_dir()
+    if not d.is_dir():
+        return
+    for f in [*d.glob("*.part"), *(d / n for n in LEGACY)]:
+        f.unlink(missing_ok=True)
+
+
 def status() -> list[dict]:
     """The engines with what the page needs to draw its choice (and the download buttons)."""
     out = []
     for eid in (*ENGINES, "detect"):
         m = MODELS.get(eid)
-        out.append({"id": eid, "ready": model_ready(eid) if m else True, "needs_model": bool(m), "size": m["size"] if m else 0,
+        out.append({"id": eid, "ready": model_ready(eid) if m else True, "state": model_state(eid) if m else "ready", "needs_model": bool(m), "size": m["size"] if m else 0,
                     "license": m["license"] if m else "", "source": m["source"] if m else ""})
     return out
 
@@ -115,6 +148,7 @@ def download(model_id: str, progress: Callable[[float], None], cancelled: Callab
         if got != m["size"] or digest.hexdigest() != m["sha256"]:
             raise ValueError(tr("Die heruntergeladene Datei ist nicht die erwartete (Größe oder Prüfsumme stimmt nicht)"))
         os.replace(tmp, final)
+        _marker(model_id).write_text(m["sha256"])
         log.info("Model %s downloaded (%d MB)", model_id, got >> 20)
     finally:
         tmp.unlink(missing_ok=True)
@@ -124,6 +158,7 @@ def remove_model(model_id: str) -> None:
     with _lock:
         _sessions.pop(model_id, None)
     model_path(model_id).unlink(missing_ok=True)
+    _marker(model_id).unlink(missing_ok=True)
 
 
 def _session(model_id: str):
@@ -232,27 +267,40 @@ def _engine_lama(crop: np.ndarray, hole: np.ndarray, sub: Callable[[float], None
     return _resize(out, (w, h))
 
 
-def _engine_migan(crop: np.ndarray, hole: np.ndarray, sub: Callable[[float], None]) -> np.ndarray:
-    sess = _session("migan")
+_RUN = {"lama": _engine_lama}
+_CONTEXT = {"lama": (0.4, 64, 400, 384)}      # share of the mark size, at least, at most, minimum crop side
+
+
+def _mad(x: np.ndarray) -> float:
+    """Robust spread (edges and details in the sample do not inflate it)."""
+    return float(1.4826 * np.median(np.abs(x - np.median(x)))) if x.size else 0.0
+
+
+def match_grain(img: np.ndarray, hole: np.ndarray, seed: int = 0) -> np.ndarray:
+    """The network fills smooth; film grain / noise around it is missing. Adds as much noise to the filled place as its surroundings have."""
+    gray = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    detail = gray - cv2.GaussianBlur(gray, (0, 0), 1.5)
+    ring = cv2.dilate(hole.astype(np.uint8), _kernel(28)) > 0
+    ring &= ~(cv2.dilate(hole.astype(np.uint8), _kernel(3)) > 0)
+    inner = cv2.erode(hole.astype(np.uint8), _kernel(3)) > 0
+    if ring.sum() < 300 or inner.sum() < 30:
+        return img
+    around, inside = _mad(detail[ring]), _mad(detail[inner])
+    need = min(12.0, float(np.sqrt(max(around ** 2 - inside ** 2, 0.0))))
+    if need < 0.6:
+        return img
+    rng = np.random.default_rng(seed)
     h, w = hole.shape
-    k = min(1.0, MIGAN_MAX_SIDE / max(h, w))
-    size = (max(16, round(w * k)), max(16, round(h * k)))
-    img, msk = _resize(crop, size), _shrink_mask(hole, size)
-    img, msk = _pad_to(img, msk, -(-size[0] // 16) * 16, -(-size[1] // 16) * 16)
-    sub(0.15)
-    known = (~msk).astype(np.uint8) * 255                      # MI-GAN: 255 = keep, 0 = fill this
-    out = sess.run(None, {"image": np.ascontiguousarray(img.transpose(2, 0, 1)[None]), "mask": known[None, None]})[0][0].transpose(1, 2, 0)
-    sub(0.9)
-    out = np.ascontiguousarray(out[:size[1], :size[0]])
-    return _resize(out, (w, h))
-
-
-_RUN = {"lama": _engine_lama, "migan": _engine_migan}
-_CONTEXT = {"lama": (0.4, 64, 400, 384), "migan": (0.4, 48, 300, 256)}      # share of the mark size, at least, at most, minimum crop side
+    luma = cv2.GaussianBlur(rng.normal(0, 1, (h, w)).astype(np.float32), (0, 0), 0.6)
+    luma /= max(float(luma.std()), 1e-6)
+    chroma = rng.normal(0, 1, (h, w, 3)).astype(np.float32) * 0.3
+    noise = (luma[..., None] * 0.95 + chroma) * need
+    alpha = cv2.GaussianBlur(inner.astype(np.float32), (0, 0), 1.0)[..., None]
+    return np.clip(img.astype(np.float32) + noise * alpha + 0.5, 0, 255).astype(np.uint8)
 
 
 def fill(engine: str, rgb: np.ndarray, mask: np.ndarray, grow: int = 4, report: Report | None = None,
-         cancelled: Callable[[], bool] = lambda: False) -> np.ndarray:
+         cancelled: Callable[[], bool] = lambda: False, grain: bool = True) -> np.ndarray:
     """rgb uint8 (h, w, 3), mask bool (h, w), True = remove. Returns the picture with the marks filled; nothing outside the grown marks changes."""
     if engine not in _RUN:
         raise ValueError("engine")
@@ -284,7 +332,8 @@ def fill(engine: str, rgb: np.ndarray, mask: np.ndarray, grow: int = 4, report: 
         filled = _RUN[engine](np.ascontiguousarray(crop), part, sub)
         alpha = cv2.GaussianBlur(part.astype(np.float32), (0, 0), 1.2)
         alpha = np.maximum(alpha, part.astype(np.float32))[..., None]               # the marks are replaced completely, the edge fades out over ~2 px
-        out[y0:y1, x0:x1] = np.clip(crop.astype(np.float32) * (1 - alpha) + filled.astype(np.float32) * alpha + 0.5, 0, 255).astype(np.uint8)
+        blended = np.clip(crop.astype(np.float32) * (1 - alpha) + filled.astype(np.float32) * alpha + 0.5, 0, 255).astype(np.uint8)
+        out[y0:y1, x0:x1] = match_grain(blended, part, i) if grain else blended
         sub(1.0)
     report("filling", 1.0)
     return out

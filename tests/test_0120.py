@@ -6,6 +6,7 @@ import os
 import time
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
@@ -40,7 +41,6 @@ def fake_engine(monkeypatch, tmp_path):
         sub(0.5)
         return np.where(hole[..., None], 255, crop).astype(np.uint8)
     monkeypatch.setitem(inpaint._RUN, "lama", fake)
-    monkeypatch.setitem(inpaint._RUN, "migan", fake)
     return calls
 
 
@@ -71,9 +71,29 @@ def test_fill_changes_only_the_marks(fake_engine):
     assert fake_engine, "engine was called"
 
 
+def test_grain_is_matched_to_the_surroundings(monkeypatch, tmp_path):
+    """A smooth fill in a grainy picture gets noise of about the same strength again."""
+    monkeypatch.setattr(config, "CONFIG_DIR", tmp_path)
+    monkeypatch.setattr(inpaint, "_session", lambda m: object())
+    rng = np.random.default_rng(1)
+    rgb = np.clip(_photo(300, 400).astype(np.float32) + rng.normal(0, 7, (300, 400, 1)), 0, 255).astype(np.uint8)
+    mask = np.zeros(rgb.shape[:2], bool)
+    mask[100:180, 120:300] = True
+    monkeypatch.setitem(inpaint._RUN, "lama", lambda crop, hole, sub: cv2.GaussianBlur(crop, (0, 0), 6))      # a smooth "fill"
+
+    def spread(img, m):
+        g = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY).astype(np.float32)
+        return inpaint._mad((g - cv2.GaussianBlur(g, (0, 0), 1.5))[m])
+    inner = cv2.erode(mask.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+    smooth = inpaint.fill("lama", rgb, mask, grow=0, grain=False)
+    grainy = inpaint.fill("lama", rgb, mask, grow=0, grain=True)
+    assert spread(smooth, inner) < 2 < spread(grainy, inner) and abs(spread(grainy, inner) - spread(rgb, ~inpaint.grow_mask(mask, 30))) < 2.5
+    assert (grainy[~inpaint.grow_mask(mask, 4)] == rgb[~inpaint.grow_mask(mask, 4)]).all()
+
+
 def test_fill_without_marks_returns_the_picture(fake_engine):
     rgb = _photo()
-    assert (inpaint.fill("migan", rgb, np.zeros(rgb.shape[:2], bool)) == rgb).all() and not fake_engine
+    assert (inpaint.fill("lama", rgb, np.zeros(rgb.shape[:2], bool)) == rgb).all() and not fake_engine
 
 
 def test_fill_can_be_cancelled(fake_engine):
@@ -129,7 +149,7 @@ def test_inpaint_needs_the_model(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "CONFIG_DIR", tmp_path)
     c = TestClient(main.app)
     rgb = _photo(64, 64)
-    r = c.post("/api/imgedit/inpaint", files={"image": ("a.png", _png(rgb), "image/png"), "mask": ("m.png", _png(np.full((64, 64), 255, np.uint8)), "image/png")}, data={"engine": "migan"})
+    r = c.post("/api/imgedit/inpaint", files={"image": ("a.png", _png(rgb), "image/png"), "mask": ("m.png", _png(np.full((64, 64), 255, np.uint8)), "image/png")}, data={"engine": "lama"})
     assert r.status_code == 409
 
 
@@ -137,10 +157,10 @@ def test_engines_list_and_model_files(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "CONFIG_DIR", tmp_path)
     c = TestClient(main.app)
     d = c.get("/api/imgedit/engines").json()
-    assert [e["id"] for e in d["engines"]] == ["lama", "migan"] and not any(e["ready"] for e in d["engines"]) and d["detector"]["id"] == "detect"
+    assert [e["id"] for e in d["engines"]] == ["lama"] and not any(e["ready"] for e in d["engines"]) and d["detector"]["id"] == "detect"
     (tmp_path / "models").mkdir()
-    (tmp_path / "models" / inpaint.MODELS["migan"]["file"]).write_bytes(b"x" * 10)         # wrong size = not ready (half download)
-    assert not inpaint.model_ready("migan")
+    (tmp_path / "models" / inpaint.MODELS["lama"]["file"]).write_bytes(b"x" * 10)         # wrong size = not ready (half download)
+    assert not inpaint.model_ready("lama") and inpaint.model_state("lama") == "missing"
     assert c.post("/api/imgedit/models/nonsense/download").status_code == 404
     assert c.delete("/api/imgedit/models/nonsense").status_code == 404
 
@@ -166,13 +186,29 @@ def test_editor_is_wired_into_the_page():
 MODELS_DIR = Path(os.environ.get("P5_TEST_MODELS", ""))
 
 
-@pytest.mark.skipif(not (MODELS_DIR / "migan_pipeline_v2.onnx").exists(), reason="MI-GAN model not available")
-def test_real_migan(monkeypatch):
+@pytest.mark.skipif(not (MODELS_DIR / "lama.onnx").exists(), reason="LaMa model not available")
+def test_real_lama(monkeypatch):
     monkeypatch.setattr(config, "CONFIG_DIR", MODELS_DIR.parent)
     monkeypatch.setattr(inpaint, "model_ready", lambda m: True)
-    monkeypatch.setattr(inpaint, "model_path", lambda m: MODELS_DIR / inpaint.MODELS[m]["file"])
+    monkeypatch.setattr(inpaint, "model_path", lambda m: MODELS_DIR / "lama.onnx")
     rgb = _photo(400, 500)
     mask = np.zeros(rgb.shape[:2], bool)
     mask[150:200, 150:350] = True
-    out = inpaint.fill("migan", rgb, mask, grow=3)
+    out = inpaint.fill("lama", rgb, mask, grow=3, grain=False)
     assert out.shape == rgb.shape and np.abs(out.astype(int) - rgb.astype(int))[mask].mean() < 25      # smooth gradient is restored closely
+
+
+def test_model_marker_outdated_and_cleanup(monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "CONFIG_DIR", tmp_path)
+    d = tmp_path / "models"
+    d.mkdir()
+    m = inpaint.MODELS["detect"]
+    (d / m["file"]).write_bytes(b"x" * m["size"])
+    assert inpaint.model_state("detect") == "ready"                          # put there by hand: no marker, used as it is
+    assert not inpaint.verify("detect")                                      # but its checksum is not the expected one
+    (d / (m["file"][:-5] + ".sha256")).write_text("0" * 64)
+    assert inpaint.model_state("detect") == "outdated"
+    (d / "migan_pipeline_v2.onnx").write_bytes(b"old")
+    (d / "x.part").write_bytes(b"half")
+    inpaint.cleanup()
+    assert not (d / "migan_pipeline_v2.onnx").exists() and not (d / "x.part").exists() and (d / m["file"]).exists()

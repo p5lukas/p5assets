@@ -93,7 +93,7 @@ async def engines():
 async def model_download(model_id: str):
     if model_id not in inpaint.MODELS:
         raise HTTPException(404, tr("Unbekanntes Modell"))
-    if inpaint.model_ready(model_id):
+    if inpaint.model_state(model_id) == "ready":
         raise HTTPException(409, tr("Das Modell ist schon geladen."))
     job = _new_job("download")
 
@@ -103,6 +103,16 @@ async def model_download(model_id: str):
 
     _run(job, work)
     return _public(job)
+
+
+@router.post("/models/{model_id}/verify")
+async def model_verify(model_id: str):
+    """Checks the file against its checksum (a damaged or foreign file is reported, not deleted)."""
+    if model_id not in inpaint.MODELS:
+        raise HTTPException(404, tr("Unbekanntes Modell"))
+    if not inpaint.model_ready(model_id):
+        raise HTTPException(409, tr("Das Modell ist noch nicht geladen."))
+    return {"ok": await asyncio.to_thread(inpaint.verify, model_id)}
 
 
 @router.delete("/models/{model_id}")
@@ -129,7 +139,7 @@ def _read_image(data: bytes) -> np.ndarray:
 
 @router.post("/inpaint")
 async def inpaint_start(image: Annotated[UploadFile, File()], mask: Annotated[UploadFile, File()],
-                        engine: Annotated[str, Form()] = "lama", grow: Annotated[int, Form()] = 4):
+                        engine: Annotated[str, Form()] = "lama", grow: Annotated[int, Form()] = 4, grain: Annotated[bool, Form()] = True):
     if engine not in inpaint.ENGINES:
         raise HTTPException(400, tr("Unbekannte Engine"))
     idata, mdata = await image.read(MAX_UPLOAD + 1), await mask.read(MAX_UPLOAD + 1)
@@ -155,7 +165,7 @@ async def inpaint_start(image: Annotated[UploadFile, File()], mask: Annotated[Up
     def work(j: dict) -> None:
         def report(stage: str, f: float) -> None:
             j["stage"], j["progress"] = stage, min(0.99, f)
-        out = inpaint.fill(engine, rgb, hole, grow, report, lambda: j["cancel"])
+        out = inpaint.fill(engine, rgb, hole, grow, report, lambda: j["cancel"], grain)
         buf = io.BytesIO()
         Image.fromarray(out).save(buf, "PNG", compress_level=3)
         j["result"] = buf.getvalue()

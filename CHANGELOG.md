@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.12.1 – 2026-12-29
+
+**New – the image editor where you need it**
+- **Edit** opens the editor over what you are doing: a small brush on every **search result** (edit first, then use), **Edit** in the poster **preview**, **Edit** in the toast after an **upload**, and **Edit** on the **background in the poster builder**. “Check & save” shows before and after, then the result becomes the poster (the old one goes to the trash as usual) or the builder's background. Unsaved work is kept when you leave and you are asked when you come back with another picture.
+- **Tap a detected text area to deselect it** (and again to select it): no more subtract + rectangle. A summary line shows “n text areas, m deselected” with “Deselect all / Select all”; hand selections still edit the mask.
+- **New animation** while removing: the content dissolves into particles and a soft placeholder, the new picture opens in a soft circle with a glowing edge. Variants “Dissolve”, “Contour” and “Off” (reduced motion is respected).
+- **Before/after slider** instead of hold-to-compare, **magic wand** (colour-similar area, tolerance, contiguous or everywhere), **“Match grain”** after the fill.
+- **Crop** with free / 2:3 / 3:2 / 16:9 / 9:16 / 1:1 and an output width; the frame can reach **beyond the edge** (the new edge is filled from the picture).
+- **Several images:** thumbnail strip, crop + text removal on **all** images in one go, check each, export as **ZIP**.
+- **Models:** “Verify” (checksum) and “Update” (when a newer pinned version ships); half-finished downloads are cleaned up.
+
+**Changed**
+- **MI-GAN removed**: LaMa is fast enough and cleaner. An old MI-GAN file in `/config/models` is deleted at start.
+
 ## 0.12.0 – 2026-12-28
 
 **New – image editor**

@@ -42,6 +42,7 @@ from . import (
     hooks,
     i18n,
     imgedit,
+    inpaint,
     kometa,
     logs,
     notify,
@@ -73,6 +74,7 @@ async def lifespan(app: FastAPI):
     v = version.info()
     log.info("p5assets %s started (branch %s, commit %s)", v["version"], v["branch"] or "-", v["commit_short"] or "-")
     await asyncio.to_thread(thumbs.cleanup_old)
+    await asyncio.to_thread(inpaint.cleanup)
     task = asyncio.create_task(scanner.loop())
     watch_task = asyncio.create_task(_watch_loop())
     yield
@@ -1813,7 +1815,7 @@ def _asset_version() -> str:
 async def index():
     html = (STATIC / "index.html").read_text("utf-8")
     v = _asset_version()
-    for name in ("style.css", "planets.js", "app.js", "builder.js", "imgedit.js"):
+    for name in ("style.css", "planets.js", "app.js", "builder.js", "imgedit-fx.js", "imgedit.js"):
         html = html.replace(f"/static/{name}", f"/static/{name}?v={v}")
     # versioned icon addresses: browsers keep favicons very long, so a new version number makes them load the new icon
     ver = version.BASE_VERSION
