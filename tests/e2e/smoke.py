@@ -195,6 +195,10 @@ def browse(url: str, problems: list[str]) -> None:
                 page.evaluate("ieUndo()")
                 if page.evaluate("[IE.w, IE.h]") != [600, 900]:
                     problems.append(f"{tag} editor: undo of the crop failed")
+                snapped = page.evaluate("(() => { IE.ratio = 'free'; const st = { x0: 20, y0: 20, x1: 400, y1: 600 }; const r = ieCropDrag('w', st, -17 / Math.max(IE.view.z, 0.01) * IE.view.z, 0, { xs: [], ys: [] }); return r && r.x0; })()")
+                if snapped != 0:
+                    problems.append(f"{tag} editor: the crop frame did not snap to the image border ({snapped})")
+                page.evaluate("IE.ratio = '1:1'")
                 page.evaluate("IE.blocks = [{ pts: [[50, 50], [200, 50], [200, 100], [50, 100]], on: true }]; IE.tool = 'rect'; ieRefresh(); ieRender()")
                 gx, gy = px(120, 75)
                 page.mouse.click(gx, gy)
@@ -217,6 +221,36 @@ def browse(url: str, problems: list[str]) -> None:
                 if page.evaluate("IE.docs.length") != 2:
                     problems.append(f"{tag} editor: second image did not join the queue")
                 overflow("editor queue")
+                # a ZIP: the server unpacks it, the pictures join the queue (sorted by name)
+                import io
+                import zipfile
+                buf = io.BytesIO()
+                with zipfile.ZipFile(buf, "w") as z:
+                    z.writestr("Season02.jpg", mock_servers.jpg("S2", (400, 600)))
+                    z.writestr("Season01.jpg", mock_servers.jpg("S1", (400, 600)))
+                page.evaluate("iePick()")
+                page.set_input_files("#picker", {"name": "set.zip", "mimeType": "application/zip", "buffer": buf.getvalue()})
+                page.wait_for_selector(".ie-docs .ie-doc:nth-of-type(4)")
+                names = page.evaluate("IE.docs.map(d => d.name)")
+                if names[2:] != ["Season01", "Season02"]:
+                    problems.append(f"{tag} editor: ZIP load gave {names}")
+                # the marks of one picture go to all the others (same relative place) and the send dialog opens
+                page.evaluate("IE.tool = 'rect'; ieRefresh()")
+                page.mouse.move(*px(60, 60, page.evaluate("(() => { const r = IE.cv.getBoundingClientRect(); return [r.x, r.y, IE.view.x, IE.view.y, IE.view.z]; })()")))
+                page.mouse.down()
+                page.mouse.move(*px(140, 120, page.evaluate("(() => { const r = IE.cv.getBoundingClientRect(); return [r.x, r.y, IE.view.x, IE.view.y, IE.view.z]; })()")), steps=4)
+                page.mouse.up()
+                page.evaluate("ieTransferSel()")
+                if not page.evaluate("IE.docs.filter((d, i) => i !== IE.cur).every(d => !!d.maskBox)"):
+                    problems.append(f"{tag} editor: selection was not copied to all images")
+                page.evaluate("ieSend(true)")
+                page.wait_for_selector(".modal input[type=search]")
+                overflow("editor send dialog")
+                page.keyboard.press("Escape")
+                page.wait_for_selector(".modalwrap", state="detached")
+                slot_ok = page.evaluate("[ieGuessSlot('Season03.jpg'), ieGuessSlot('Staffel 12'), ieGuessSlot('specials'), ieGuessSlot('Poster')]")
+                if slot_ok != ["season-3", "season-12", "season-0", "poster"]:
+                    problems.append(f"{tag} editor: slot guess gave {slot_ok}")
                 zip_ok = page.evaluate("(() => { const z = ieZip([{ name: 'a.txt', data: new Uint8Array([1, 2, 3]) }]); return z.size > 60; })()")
                 if not zip_ok:
                     problems.append(f"{tag} editor: ZIP build failed")
@@ -235,6 +269,12 @@ def browse(url: str, problems: list[str]) -> None:
                 page.wait_for_selector(".ie-overlay", state="detached")
                 if page.evaluate("window.__saved") != 1:
                     problems.append(f"{tag} editor overlay: result was not handed back")
+                # edited picture → poster builder of a film: it becomes the background
+                page.evaluate("""(async () => { const it = S.items.find(x => x.type === 'movie' && x.folder); const c = document.createElement('canvas'); c.width = 300; c.height = 450; c.getContext('2d').fillRect(0, 0, 300, 450);
+                  const b = await new Promise(r => c.toBlob(r, 'image/png')); sendToBuilder(it, [{ slot: 'poster', blob: b, name: 'x.png' }]); })()""")
+                page.wait_for_selector(".modal .builder .bcard:not(.nobg)", timeout=15000)
+                page.keyboard.press("Escape")
+                page.wait_for_timeout(300)
                 # a movie preview and a series drawer
                 page.locator(".card.movie .poster").first.click()
                 page.wait_for_timeout(600)

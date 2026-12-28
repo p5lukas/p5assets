@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.12.3 – 2026-12-30
+
+**New – image editor**
+- **Send to builder:** the edited picture becomes the background in the poster builder of a title (Plex or Sonarr/Radarr; nothing is saved until you save there). Also available in the review step. “Send all to builder” assigns a whole stack to the seasons of a series by file name.
+- **Load a ZIP or a folder** in the editor (also by drag & drop): the server unpacks it and recognises title and season from the file names.
+- **Same spot on every poster:** mark the text once and press “Copy to all images” (or tick the batch step): the marks are laid over all pictures at the same relative position; a dot in the strip shows which pictures have marks. In the batch the removal now runs before the crop.
+- **Magnetism:** the crop frame snaps to the picture border, the centre and strong edges inside the picture (guide lines show where); rectangle, ellipse and lasso snap to the picture border. Hold `Ctrl` to switch it off briefly; there is a “Magnetic” switch.
+- **Text frames can also be made smaller** (−30 % … +60 %).
+- Sliders look like in the poster builder: number field and a “Default” button (dimmed while the value is the default).
+
+**Changed**
+- “Extend beyond the edge” was removed (the result was not good); cropping to 2:3 and the other formats stays.
+
 ## 0.12.2 – 2026-12-29
 
 **New – image editor**

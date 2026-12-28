@@ -157,9 +157,15 @@ function undoToast(msg, r, draw, edit = null) {
   const ed = edit ? { label: T("Bearbeiten"), fn: edit } : null;
   toast(msg, "ok", undo || ed, undo ? ed : null);
 }
+/** Image editor → poster builder of a title: `list` = [{ slot, blob, name }] become the backgrounds of those tiles (nothing is saved yet). */
+async function sendToBuilder(it, list) {
+  S.builderPreset = { id: it.id, list };
+  if (it.type === "movie") openMovieBuilder(await api("/items/" + it.id), () => { loadItems().then(renderGrid); });
+  else { await openItem(it.id); if (S.seriesBuild) S.seriesBuild(list[0].slot); }
+}
 /** Opens the image editor on a picture for one slot of a title; the result replaces the poster (the old one goes to the trash as usual). */
 function editForSlot(it, slot, draw, src, name) {
-  imgEditOpen({ src, name, title: `${it.title} – ${slotLabel(slot, it.type)}`, saveLabel: T("Als Poster speichern"), onSave: ieSaveToSlot(it, slot, draw) });
+  imgEditOpen({ src, name, item: it, slot, title: `${it.title} – ${slotLabel(slot, it.type)}`, saveLabel: T("Als Poster speichern"), onSave: ieSaveToSlot(it, slot, draw) });
 }
 const busy = async (btn, fn) => {
   const old = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';

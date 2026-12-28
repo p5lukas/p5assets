@@ -27,10 +27,10 @@ Object.assign(ICONS, {
 const IE = {
   open: false, mode: "page", root: null, docs: [], cur: -1, has: false,
   w: 0, h: 0, name: "bild", base: null, orig: null, mask: null, maskBox: null, undo: [], redo: [], view: { z: 1, x: 0, y: 0 }, fitMode: true, blocks: [], ctx: null, srcType: "png", edited: false, crop: null, status: "",
-  tool: "rect", sub: false, size: 40, color: "#000000", grow: +(lsGet("p5ieGrow") || 8), grain: lsGet("p5ieGrain") !== "0", anim: lsGet("p5ieAnim") || "dissolve",
-  tol: +(lsGet("p5ieTol") || 28), pad: +(lsGet("p5iePad") || 0), contig: lsGet("p5ieContig") !== "0", ratio: lsGet("p5ieRatio") || "2:3", outW: +(lsGet("p5ieOutW") || 0), extend: false,
+  tool: "rect", sub: false, size: 40, color: "#000000", grow: +(lsGet("p5ieGrow") || 8), snap: lsGet("p5ieSnap") !== "0", guides: null, edgeCache: null, grain: lsGet("p5ieGrain") !== "0", anim: lsGet("p5ieAnim") || "dissolve",
+  tol: +(lsGet("p5ieTol") || 28), pad: +(lsGet("p5iePad") || 0), contig: lsGet("p5ieContig") !== "0", ratio: lsGet("p5ieRatio") || "2:3", outW: +(lsGet("p5ieOutW") || 0),
   engines: null, busy: null, dl: {}, cmp: false, cmpX: 0.5, shape: null, cursor: null, reveal: null, fx: null, space: false, fmt: "png", quality: 90, hover: -1,
-  cv: null, ptrs: new Map(), gesture: null, drag: null, raf: 0, ro: null, batchOpt: { crop: true, text: true },
+  cv: null, ptrs: new Map(), gesture: null, drag: null, raf: 0, ro: null, batchOpt: { crop: true, text: true, sel: false },
 };
 const DOC_KEYS = ["w", "h", "name", "base", "orig", "mask", "maskBox", "undo", "redo", "view", "fitMode", "blocks", "ctx", "srcType", "edited", "crop", "status"];
 const IE_TOOLS = [
@@ -45,7 +45,7 @@ const IE_HINT = {
   wand: "Tippe auf eine Fläche oder Schrift: alles Ähnliche in der Farbe wird ausgewählt. Mit der Toleranz steuerst du, wie weit das geht.",
   paint: "Male mit der gewählten Farbe, z. B. über einfarbige Hintergründe. Die Pipette nimmt die Farbe aus dem Bild.",
   pick: "Tippe auf eine Stelle im Bild, um ihre Farbe aufzunehmen.",
-  crop: "Ziehe den Rahmen auf das gewünschte Format. Über den Rand hinaus erweitern füllt den neuen Rand aus dem Bild.",
+  crop: "Ziehe den Rahmen auf das gewünschte Format. Er rastet am Bildrand und an starken Kanten ein (Strg gedrückt halten: ohne).",
   hand: "Ziehe das Bild. Mit zwei Fingern (oder dem Mausrad) zoomst du jederzeit.",
 };
 const IE_RATIOS = [["free", "Frei"], ["2:3", "2:3"], ["3:2", "3:2"], ["16:9", "16:9"], ["9:16", "9:16"], ["1:1", "1:1"]];
@@ -77,7 +77,7 @@ async function imgEditOpen(opts) {
     ieBuild("overlay");
   }
   const type = (blob.type || "").includes("jpeg") ? "jpeg" : "png";
-  await ieAddBlob(blob, opts.name || "bild", { title: opts.title || "", onSave: opts.onSave, onClose: opts.onClose }, type);
+  await ieAddBlob(blob, opts.name || "bild", { title: opts.title || "", onSave: opts.onSave, onClose: opts.onClose, saveLabel: opts.saveLabel, item: opts.item || null, slot: opts.slot || null, noBuilder: !!opts.noBuilder }, type);
 }
 function ieClose() {
   if (IE.busy) return;
@@ -95,8 +95,10 @@ function ieBuild(mode) {
   IE.hud = h("div", { class: "ie-hud", hidden: true });
   IE.empty = h("div", { class: "ie-empty" },
     h("div", { class: "ie-drop" }, icon("brush", 46), h("h2", {}, T("Bild bearbeiten")),
-      h("p", {}, T("Ziehe ein oder mehrere Bilder hierher, füge sie mit Strg+V ein oder wähle Dateien. Sie bleiben in deinem Browser – nur der Ausschnitt, den du füllen lässt, geht kurz zum Server.")),
-      h("button", { class: "btn primary", onclick: iePick }, icon("upload"), T("Bilder wählen"))));
+      h("p", {}, T("Ziehe Bilder, ein ZIP oder einen Ordner hierher, füge sie mit Strg+V ein oder wähle Dateien. Sie bleiben in deinem Browser – nur der Ausschnitt, den du füllen lässt, geht kurz zum Server.")),
+      h("div", { class: "row wrap", style: "justify-content:center" },
+        h("button", { class: "btn primary", onclick: iePick }, icon("upload"), T("Bilder oder ZIP wählen")),
+        h("button", { class: "btn", onclick: iePickFolder }, icon("folder"), T("Ordner wählen")))));
   IE.chip = h("button", { class: "ie-chip", hidden: true, type: "button", onclick: () => ieUndo() }, icon("close", 14), T("Auswahl verwerfen"));
   stage.append(IE.cv, IE.hud, IE.empty, IE.chip);
   IE.stage = stage; IE.bar = h("div", { class: "ie-bar" }); IE.hint = h("div", { class: "ie-hint" }); IE.side = h("aside", { class: "ie-side" }); IE.strip = h("div", { class: "ie-docs" });
@@ -180,11 +182,34 @@ async function ieAddBlob(blob, name, ctx, type) {
   return true;
 }
 async function ieLoadFiles(files, ctx) {
-  const imgs = [...files].filter(f => (f.type || "").startsWith("image/"));
-  if (!imgs.length) { toast(T("Das ist kein Bild."), "bad"); return; }
-  for (const f of imgs) await ieAddBlob(f, f.name, ctx || null, null);
+  const all = [...files], plain = all.filter(f => (f.type || "").startsWith("image/") && !f.webkitRelativePath), rest = all.filter(f => !plain.includes(f));
+  if (!all.length) return;
+  for (const f of plain) await ieAddBlob(f, f.name, ctx || null, null);
+  if (rest.length) await ieImport(rest); else if (!plain.length) toast(T("Das ist kein Bild."), "bad");
+}
+/** ZIP files and folders: the server unpacks them (the same import as "Upload a set") and tells which title and tile a file name belongs to. */
+async function ieImport(files) {
+  IE.busy = { stage: "import", progress: 0.1, eta: null, id: null, cancel: false }; ieRefresh();
+  try {
+    const fd = new FormData(); fd.append("world", S.world);
+    files.forEach(f => fd.append("files", f, f.webkitRelativePath || f.name));
+    const res = await api("/import", { method: "POST", body: fd });
+    res.errors.forEach(e => toast(e, "bad"));
+    const ents = res.entries.filter(e => e.kind !== "ignore").sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    let n = 0;
+    for (const e of ents) {
+      const r = await fetch(`/api/import/${res.session}/${e.id}`, { headers: { "X-Requested-With": "p5assets" } });
+      if (!r.ok) continue;
+      const name = (e.name || "bild").split("/").pop();
+      IE.busy.progress = 0.1 + 0.9 * (n + 1) / ents.length; ieHud();
+      if (await ieAddBlob(await r.blob(), name, { assign: { item_id: e.item_id || null, slot: e.slot || null, title: e.item_title || "" } }, /jpe?g$/i.test(name) ? "jpeg" : "png")) n++;
+    }
+    api("/import/" + res.session, { method: "DELETE" }).catch(() => {});
+    if (n) toast(TP(n, "Ein Bild geladen", "{0} Bilder geladen"), "ok"); else toast(T("Keine Bilder gefunden"), "bad");
+  } catch (e) { toast(e.message, "bad"); } finally { IE.busy = null; ieRefresh(); ieRender(); }
 }
 function iePick() { pickFiles(f => ieLoadFiles(f.map(x => x.file)), true); }
+function iePickFolder() { pickFiles(f => ieLoadFiles(f.map(x => x.file)), true, true); }
 function ieRemoveDoc(i) {
   if (IE.busy) return;
   const d = IE.docs[i]; if (!d) return;
@@ -214,6 +239,7 @@ function ieRender() {
   if (IE.reveal) iefxReveal(ctx);
   if (IE.shape) ieShape(ctx);
   if (IE.tool === "crop" && IE.crop && !IE.busy) ieCropDraw(ctx);
+  ieGuidesDraw(ctx);
   const c = IE.cursor;
   if (c && !IE.busy && (IE.tool === "mbrush" || IE.tool === "paint")) {
     ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(1.5, IE.size * z / 2), 0, Math.PI * 2);
@@ -257,10 +283,7 @@ function ieCompareDraw(ctx) {
 }
 
 /* ------------------------------------------------------------------ crop --- */
-function ieCropBounds() {
-  if (!IE.extend) return [0, 0, IE.w, IE.h];
-  return [-IE.w * 0.5, -IE.h * 0.5, IE.w * 1.5, IE.h * 1.5];
-}
+const ieCropBounds = () => [0, 0, IE.w, IE.h];
 /** The biggest frame of the chosen format that fits the picture, centred. */
 function ieCropInit() {
   const r = ieRatioVal(); let w = IE.w, hh = IE.h;
@@ -279,14 +302,54 @@ function ieCropHit(cx, cy) {
   const [ix, iy] = ieToImg(cx, cy), c = IE.crop;
   return ix >= c.x0 && ix <= c.x1 && iy >= c.y0 && iy <= c.y1 ? "move" : null;
 }
-function ieCropDrag(hd, start, dx, dy) {
+/* Magnetism: the frame (and the shapes) snap to the picture's borders and centre, the frame also to strong edges inside the picture (e.g. the edge of a white border). */
+const ieSnapR = () => (matchMedia("(hover: none)").matches ? 14 : 9) / IE.view.z;
+/** Strong vertical and horizontal edges of the picture (from a small copy), in image pixels; cached per picture state. */
+function ieEdgeLines() {
+  const c0 = IE.edgeCache;
+  if (c0 && c0.base === IE.base && c0.n === IE.undo.length) return c0;
+  const k = Math.min(1, 800 / Math.max(IE.w, IE.h)), w = Math.max(2, Math.round(IE.w * k)), hh = Math.max(2, Math.round(IE.h * k)), c = ieCanvas(w, hh);
+  c.getContext("2d").drawImage(IE.base, 0, 0, w, hh);
+  const d = c.getContext("2d").getImageData(0, 0, w, hh).data, g = i => d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+  const col = new Float32Array(w), row = new Float32Array(hh);
+  for (let y = 0; y < hh; y++) for (let x = 1; x < w; x++) col[x] += Math.abs(g(y * w + x) - g(y * w + x - 1)) / hh;
+  for (let y = 1; y < hh; y++) for (let x = 0; x < w; x++) row[y] += Math.abs(g(y * w + x) - g((y - 1) * w + x)) / w;
+  const peaks = (a, n, scale) => {
+    const sorted = [...a].sort((p, q) => p - q), med = sorted[sorted.length >> 1] || 0, out = [];
+    for (let i = 2; i < n - 2; i++) if (a[i] >= 14 && a[i] >= 2.5 * med && a[i] >= a[i - 1] && a[i] >= a[i + 1] && a[i] > a[i - 2] * 1.1) out.push(i / scale);
+    return out;
+  };
+  IE.edgeCache = { base: IE.base, n: IE.undo.length, xs: peaks(col, w, k), ys: peaks(row, hh, k) };
+  return IE.edgeCache;
+}
+/** The smallest shift that brings one of the values onto one of its lines; [[value, [lines]] …]. */
+function ieSnapShift(vals, R) {
+  let best = R, delta = 0, line = null;
+  for (const [v, lines] of vals) for (const c of lines) { const d = c - v; if (Math.abs(d) < best) { best = Math.abs(d); delta = d; line = c; } }
+  return { delta, line };
+}
+function ieCropDrag(hd, start, dx, dy, lines) {
   const [bx0, by0, bx1, by1] = ieCropBounds(), r = ieRatioVal(); let { x0, y0, x1, y1 } = start;
+  const R = ieSnapR(), gx = [], gy = [], W = IE.w, H = IE.h;
+  const xl = lines ? [0, W, ...lines.xs] : [], yl = lines ? [0, H, ...lines.ys] : [];
   if (hd === "move") {
     const w = x1 - x0, hh = y1 - y0;
-    x0 = Math.min(Math.max(x0 + dx, bx0), bx1 - w); y0 = Math.min(Math.max(y0 + dy, by0), by1 - hh); x1 = x0 + w; y1 = y0 + hh;
+    x0 += dx; y0 += dy; x1 = x0 + w; y1 = y0 + hh;
+    if (lines) {
+      const sx = ieSnapShift([[x0, xl], [x1, xl], [(x0 + x1) / 2, [W / 2]]], R), sy = ieSnapShift([[y0, yl], [y1, yl], [(y0 + y1) / 2, [H / 2]]], R);
+      if (sx.line != null) { x0 += sx.delta; x1 += sx.delta; gx.push(sx.line); }
+      if (sy.line != null) { y0 += sy.delta; y1 += sy.delta; gy.push(sy.line); }
+    }
+    x0 = Math.min(Math.max(x0, bx0), bx1 - w); y0 = Math.min(Math.max(y0, by0), by1 - hh); x1 = x0 + w; y1 = y0 + hh;
+    IE.guides = gx.length || gy.length ? { xs: gx, ys: gy } : null;
     return { x0, y0, x1, y1 };
   }
   if (hd.includes("w")) x0 += dx; if (hd.includes("e")) x1 += dx; if (hd.includes("n")) y0 += dy; if (hd.includes("s")) y1 += dy;
+  if (lines) {
+    const one = (v, ls, g) => { const s = ieSnapShift([[v, ls]], R); if (s.line == null) return v; g.push(s.line); return s.line; };
+    if (hd.includes("w")) x0 = one(x0, xl, gx); if (hd.includes("e")) x1 = one(x1, xl, gx); if (hd.includes("n")) y0 = one(y0, yl, gy); if (hd.includes("s")) y1 = one(y1, yl, gy);
+  }
+  IE.guides = gx.length || gy.length ? { xs: gx, ys: gy } : null;
   if (x1 - x0 < 24 || y1 - y0 < 24) return null;
   if (r) {
     const horiz = hd.length === 1 && "we".includes(hd), vert = hd.length === 1 && "ns".includes(hd), w = x1 - x0, hh = y1 - y0;
@@ -294,19 +357,31 @@ function ieCropDrag(hd, start, dx, dy) {
     else if (vert) { const cx = (start.x0 + start.x1) / 2; x0 = cx - hh * r / 2; x1 = cx + hh * r / 2; }
     else if (hd.includes("n")) y0 = y1 - w / r; else y1 = y0 + w / r;
   }
-  if (x0 < bx0 || y0 < by0 || x1 > bx1 || y1 > by1) return null;
+  if (x0 < bx0 - 0.01 || y0 < by0 - 0.01 || x1 > bx1 + 0.01 || y1 > by1 + 0.01) return null;
   return { x0, y0, x1, y1 };
+}
+/** The thin lines that show where the magnetism took hold. */
+function ieGuidesDraw(ctx) {
+  const g = IE.guides; if (!g) return;
+  const { z, x, y } = IE.view; ctx.save(); ctx.strokeStyle = "#ffe14d"; ctx.lineWidth = 1; ctx.setLineDash([4, 4]); ctx.beginPath();
+  for (const v of g.xs) { ctx.moveTo(x + v * z, y); ctx.lineTo(x + v * z, y + IE.h * z); }
+  for (const v of g.ys) { ctx.moveTo(x, y + v * z); ctx.lineTo(x + IE.w * z, y + v * z); }
+  ctx.stroke(); ctx.restore();
+}
+/** A point of a selection shape snaps to the picture's border (not to edges inside, so selections do not jump). */
+function ieSnapPt(ix, iy, e) {
+  IE.guides = null;
+  if (!IE.snap || e.ctrlKey || e.metaKey) return [ix, iy];
+  const R = ieSnapR(), gx = [], gy = [];
+  if (Math.abs(ix) < R) { ix = 0; gx.push(0); } else if (Math.abs(ix - IE.w) < R) { ix = IE.w; gx.push(IE.w); }
+  if (Math.abs(iy) < R) { iy = 0; gy.push(0); } else if (Math.abs(iy - IE.h) < R) { iy = IE.h; gy.push(IE.h); }
+  if (gx.length || gy.length) IE.guides = { xs: gx, ys: gy };
+  return [ix, iy];
 }
 function ieCropDraw(ctx) {
   const c = IE.crop, { z, x, y } = IE.view, X = v => x + v * z, Y = v => y + v * z, l = X(c.x0), t = Y(c.y0), w = (c.x1 - c.x0) * z, hh = (c.y1 - c.y0) * z;
   ctx.save(); ctx.fillStyle = "rgba(0,0,0,.6)";
   ctx.beginPath(); ctx.rect(0, 0, IE.cw, IE.ch); ctx.rect(l, t, w, hh); ctx.fill("evenodd"); ctx.restore();
-  if (c.x0 < 0 || c.y0 < 0 || c.x1 > IE.w || c.y1 > IE.h) {                    // the new edge, to be filled: hatched
-    ctx.save(); ctx.beginPath(); ctx.rect(l, t, w, hh); ctx.rect(x, y, IE.w * z, IE.h * z); ctx.clip("evenodd");
-    ctx.fillStyle = "rgba(0,255,90,.10)"; ctx.fillRect(l, t, w, hh); ctx.strokeStyle = "rgba(0,255,90,.35)"; ctx.lineWidth = 1;
-    for (let k = -hh; k < w; k += 12) { ctx.beginPath(); ctx.moveTo(l + k, t + hh); ctx.lineTo(l + k + hh, t); ctx.stroke(); }
-    ctx.restore();
-  }
   ctx.strokeStyle = "#00ff5a"; ctx.lineWidth = 1.5; ctx.strokeRect(l, t, w, hh);
   ctx.strokeStyle = "rgba(255,255,255,.28)"; ctx.lineWidth = 1; ctx.beginPath();
   for (let k = 1; k < 3; k++) { ctx.moveTo(l + w * k / 3, t); ctx.lineTo(l + w * k / 3, t + hh); ctx.moveTo(l, t + hh * k / 3); ctx.lineTo(l + w, t + hh * k / 3); }
@@ -321,35 +396,20 @@ function ieCropOutSize(b) {
   const s = IE.outW ? IE.outW / (b.x1 - b.x0) : 1;
   return [Math.max(1, Math.round((b.x1 - b.x0) * s)), Math.max(1, Math.round((b.y1 - b.y0) * s)), s];
 }
-/** Crops (or, when the frame reaches over the edge, extends) the picture; every earlier step stays undoable. */
-async function ieCropApply(box, opts = {}) {
+/** Crops the picture to the frame (every earlier step stays undoable). */
+async function ieCropApply(box) {
   if (IE.busy || !IE.has) return false;
-  const b = box || IE.crop; if (!b) return false;
+  let b = box || IE.crop; if (!b) return false;
+  b = { x0: Math.round(b.x0), y0: Math.round(b.y0), x1: Math.round(b.x1), y1: Math.round(b.y1) };
   const [nw, nh, s] = ieCropOutSize(b);
   if (nw * nh > 40e6 || Math.max(nw, nh) > 12000) { toast(T("Das Ergebnis wäre zu groß."), "bad"); return false; }
-  const ox = -b.x0 * s, oy = -b.y0 * s, ow = IE.w * s, oh = IE.h * s, ext = b.x0 < -0.5 || b.y0 < -0.5 || b.x1 > IE.w + 0.5 || b.y1 > IE.h + 0.5;
-  const make = src => {
-    const c = ieCanvas(nw, nh), x = c.getContext("2d"); x.imageSmoothingQuality = "high";
-    if (ext) { x.fillStyle = "#808080"; x.fillRect(0, 0, nw, nh); }
-    x.drawImage(src, ox, oy, ow, oh); return c;
-  };
+  const make = src => { const c = ieCanvas(nw, nh), x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(src, -b.x0 * s, -b.y0 * s, IE.w * s, IE.h * s); return c; };
   const before = { base: IE.base, orig: IE.orig, w: IE.w, h: IE.h }, nb = make(IE.base), no = make(IE.orig);
   iePushUndo({ kind: "snap", before, after: { base: nb, orig: no, w: nw, h: nh } });
   IE.base = nb; IE.orig = no; IE.w = nw; IE.h = nh; IE.mask = ieCanvas(nw, nh); IE.maskBox = null; IE.blocks = []; IE.crop = null; IE.edited = true;
-  ieFit();
-  if (ext && !opts.noFill) {                                                // the new edge becomes the selection and is filled
-    const m = IE.mask.getContext("2d"), ov = 3; m.fillStyle = "#00ff5a";
-    const x0 = Math.round(ox), y0 = Math.round(oy), x1 = Math.round(ox + ow), y1 = Math.round(oy + oh);
-    if (y0 > 0) m.fillRect(0, 0, nw, y0 + ov); if (y1 < nh) m.fillRect(0, y1 - ov, nw, nh - y1 + ov);
-    if (x0 > 0) m.fillRect(0, 0, x0 + ov, nh); if (x1 < nw) m.fillRect(x1 - ov, 0, nw - x1 + ov, nh);
-    IE.maskBox = { x0: 0, y0: 0, x1: nw, y1: nh };
-    ieRefresh(); ieRender();
-    return ieRunRemove({ grow: 0, silent: !!opts.silent });
-  }
-  ieRefresh(); ieRender();
+  ieFit(); ieRefresh(); ieRender();
   return true;
 }
-/** The biggest frame of the chosen format, centred (for the whole stack). */
 function ieAutoBox() {
   const r = ieRatioVal(); if (!r && !IE.outW) return null;
   let w = IE.w, hh = IE.h;
@@ -409,13 +469,14 @@ function ieDown(e) {
   if (IE.cmp) { IE.drag = { cmp: true }; ieCmpSet(e); return; }
   const pan = IE.tool === "hand" || IE.space || e.button === 1 || e.button === 2;
   if (pan) { IE.drag = { pan: true, x: e.clientX, y: e.clientY, v: { ...IE.view } }; IE.cv.classList.add("grab"); return; }
-  const [ix, iy] = ieToImg(e.clientX, e.clientY), sub = IE.sub !== e.altKey, t = IE.tool;
+  let [ix, iy] = ieToImg(e.clientX, e.clientY); const sub = IE.sub !== e.altKey, t = IE.tool;
+  if (t === "rect" || t === "ellipse" || t === "lasso") [ix, iy] = ieSnapPt(ix, iy, e);
   if (t === "pick") { iePickColor(ix, iy); return; }
   if (t === "wand") { ieWand(ix, iy, sub); return; }
   if (t === "crop") {
     if (!IE.crop) ieCropInit();
     const hd = ieCropHit(e.clientX, e.clientY);
-    if (hd) IE.drag = { crop: hd, start: { ...IE.crop }, px: ix, py: iy }; else { IE.drag = { pan: true, x: e.clientX, y: e.clientY, v: { ...IE.view } }; IE.cv.classList.add("grab"); }
+    if (hd) IE.drag = { crop: hd, start: { ...IE.crop }, px: ix, py: iy, lines: IE.snap ? ieEdgeLines() : null }; else { IE.drag = { pan: true, x: e.clientX, y: e.clientY, v: { ...IE.view } }; IE.cv.classList.add("grab"); }
     return;
   }
   if (t === "rect" || t === "ellipse") { IE.drag = { sel: true, cand: ieBlockAt(ix, iy), sx: e.clientX, sy: e.clientY }; IE.shape = { t, x0: ix, y0: iy, x1: ix, y1: iy, sub }; }
@@ -449,8 +510,9 @@ function ieMove(e) {
   }
   if (dr.cmp) { ieCmpSet(e); return; }
   if (dr.pan) { IE.view = { ...dr.v, x: dr.v.x + e.clientX - dr.x, y: dr.v.y + e.clientY - dr.y }; IE.fitMode = false; ieRender(); return; }
-  const [ix, iy] = ieToImg(e.clientX, e.clientY);
-  if (dr.crop) { const nb = ieCropDrag(dr.crop, dr.start, ix - dr.px, iy - dr.py); if (nb) IE.crop = nb; ieRender(); return; }
+  let [ix, iy] = ieToImg(e.clientX, e.clientY);
+  if (dr.sel) [ix, iy] = ieSnapPt(ix, iy, e);
+  if (dr.crop) { const nb = ieCropDrag(dr.crop, dr.start, ix - dr.px, iy - dr.py, dr.lines && !(e.ctrlKey || e.metaKey) ? dr.lines : null); if (nb) IE.crop = nb; ieRender(); return; }
   if (dr.sel && IE.shape) {
     const s = IE.shape;
     if (s.t === "lasso") { const l = s.pts[s.pts.length - 1]; if (Math.hypot(ix - l[0], iy - l[1]) * IE.view.z > 2) s.pts.push([ix, iy]); }
@@ -469,7 +531,7 @@ function ieMove(e) {
 function ieUp(e) {
   IE.ptrs.delete(e.pointerId);
   if (IE.gesture) { if (IE.ptrs.size < 2) IE.gesture = null; return; }
-  const dr = IE.drag; IE.drag = null; IE.cv.classList.remove("grab");
+  const dr = IE.drag; IE.drag = null; IE.guides = null; IE.cv.classList.remove("grab");
   if (!dr) return;
   if (dr.sel && IE.shape) {
     if (dr.cand != null && dr.cand >= 0 && Math.hypot(e.clientX - dr.sx, e.clientY - dr.sy) < 5) { IE.shape = null; ieSelPush(); IE.blocks[dr.cand].on = !IE.blocks[dr.cand].on; }   // a tap on a text block switches it
@@ -685,22 +747,43 @@ async function ieRunDetect(o = {}) {
 }
 
 /* --------------------------------------------------------- batch (stack) --- */
+/** Lays the marks of this picture over all the other pictures at the same relative place (for a series whose posters carry the same text in the same spot). */
+function ieTransferSel(quiet) {
+  const eff = ieEffMask(), b = ieSelBounds(eff);
+  if (!b) { if (!quiet) toast(T("Markiere zuerst, was entfernt werden soll."), "bad"); return 0; }
+  ieStash();
+  let n = 0, odd = 0;
+  IE.docs.forEach((d, i) => {
+    if (i === IE.cur) return;
+    const m = ieCanvas(d.w, d.h), kx = d.w / IE.w, ky = d.h / IE.h;
+    m.getContext("2d").drawImage(eff, 0, 0, d.w, d.h);
+    if (Math.abs(d.w / d.h - IE.w / IE.h) > 0.02 * IE.w / IE.h) odd++;
+    d.undo.push({ kind: "sel", s: { mask: d.mask, box: d.maskBox, blocks: d.blocks } }); d.redo = [];
+    d.mask = m; d.maskBox = { x0: b.x0 * kx, y0: b.y0 * ky, x1: b.x1 * kx, y1: b.y1 * ky }; d.blocks = []; n++;
+  });
+  if (!quiet) toast(n ? T("Markierung auf {0} weitere Bilder übertragen – prüfe sie beim Durchblättern.", n) + (odd ? " " + T("{0} Bilder haben ein anderes Seitenverhältnis.", odd) : "") : T("Es gibt keine weiteren Bilder."), n ? "ok" : "");
+  ieRefresh();
+  return n;
+}
 async function ieBatch() {
   if (IE.busy || IE.docs.length < 2) return;
-  const { crop, text } = IE.batchOpt; if (!crop && !text) { toast(T("Wähle mindestens einen Schritt."), "bad"); return; }
-  if (text && !ieLamaReady()) { toast(T("Lade zuerst das Modell (rechts bei „Modelle“)."), "bad"); return; }
+  const { crop, text } = IE.batchOpt, useSel = IE.batchOpt.sel && ieHasSel();
+  if (!crop && !text && !useSel) { toast(T("Wähle mindestens einen Schritt."), "bad"); return; }
+  if ((text || useSel) && !ieLamaReady()) { toast(T("Lade zuerst das Modell (rechts bei „Modelle“)."), "bad"); return; }
   const n = IE.docs.length; let ok = 0, fail = 0;
   ieStash();
+  if (useSel) ieTransferSel(true);
   IE.batchRun = { cancel: false };
   for (let i = 0; i < n && !IE.batchRun.cancel; i++) {
     ieSwitch(i);
     const tag = { i: i + 1, n };
     try {
-      if (crop) { const bx = ieAutoBox(); if (bx) await ieCropApply(bx, { noFill: true, silent: true }); }
+      if (useSel && ieHasSel()) await ieRunRemove({ silent: true, batch: tag });
       if (text) {
         const found = await ieRunDetect({ silent: true, batch: tag });
         if (found) await ieRunRemove({ silent: true, batch: tag });
       }
+      if (crop) { const bx = ieAutoBox(); if (bx) await ieCropApply(bx); }
       IE.status = "done"; ok++;
     } catch (e) { IE.status = e.message === "cancel" ? "" : "error"; if (e.message !== "cancel") fail++; else IE.batchRun.cancel = true; }
     ieStash();
@@ -800,6 +883,7 @@ function ieReview() {
     h("div", { class: "ie-rvpanes" }, pane(T("Vorher"), IE.orig), pane(T("Nachher"), IE.base)),
     h("div", { class: "row wrap", style: "justify-content:center" },
       h("button", { class: "btn primary", onclick: save }, icon("check", 16), ctx.saveLabel || T("Speichern")),
+      ctx.item && !ctx.noBuilder ? h("button", { class: "btn", onclick: () => { close(); ieSend(false); } }, icon("build", 16), T("An Builder senden")) : null,
       h("button", { class: "btn", onclick: close }, T("Weiter bearbeiten")),
       h("button", { class: "btn danger", onclick: () => { close(); IE.edited = false; ieRemoveDoc(IE.cur); } }, T("Verwerfen")))));
   IE.root.append(wrap);
@@ -813,6 +897,59 @@ function ieSaveToSlot(it, slot, draw) {
     undoToast(T("Ersetzt ✓"), r, draw); S.rain.add(it.id + "|" + slot); if (draw) draw(r.item);
   };
 }
+/** Season / specials / poster from a file name ("Season01", "Staffel 2", "specials" …). */
+function ieGuessSlot(name) {
+  const n = (name || "").toLowerCase();
+  if (/special|extras?/.test(n)) return "season-0";
+  const m = n.match(/(?:season|staffel|saison|\bs)[ ._-]*0*(\d{1,3})(?!\d)/);
+  return m ? "season-" + (+m[1]) : "poster";
+}
+/** "Send to builder": the pictures become the backgrounds of the tiles of one title (from Plex or Sonarr/Radarr); nothing is saved yet. */
+async function ieSend(all) {
+  if (IE.busy || !IE.has) return;
+  ieStash();
+  const rows = (all ? IE.docs : [IE.docs[IE.cur]]).map(d => ({ d, slot: "" }));
+  let it = null;
+  const load = async id => {
+    try { const x = await api("/items/" + id); if (!x.folder) { toast(T("Dieser Titel hat keinen Kometa-Ordner – dort kann nichts gespeichert werden."), "bad"); return null; } return x; }
+    catch (e) { toast(e.message, "bad"); return null; }
+  };
+  const ctxItem = rows.map(r => r.d.ctx && r.d.ctx.item).find(Boolean), hint = rows.map(r => r.d.ctx && r.d.ctx.assign && r.d.ctx.assign.item_id).find(Boolean);
+  if (ctxItem || hint) it = await load((ctxItem || { id: hint }).id);
+  const body = h("div", {}), foot = h("div", { class: "row wrap", style: "margin-top:12px" });
+  const m = modal(T("An Builder senden"), body, foot);
+  const pre = r => {                           // which tile a picture is meant for
+    const valid = it ? new Set(buildSlotsFor(it).map(s => s.key)) : new Set(), a = r.d.ctx && r.d.ctx.assign;
+    const want = !all && r.d.ctx && r.d.ctx.slot ? r.d.ctx.slot : a && it && a.item_id === it.id && a.slot ? a.slot : ieGuessSlot(r.d.name);
+    return valid.has(want) ? want : "";
+  };
+  const draw = () => {
+    const slots = it ? buildSlotsFor(it) : [], list = h("div", { class: "ie-sendrows" });
+    for (const r of rows) {
+      const sel = h("select", { "aria-label": T("Kachel"), onchange: e => { r.slot = e.target.value; draw(); } }, h("option", { value: "" }, T("– nicht senden –")), slots.map(s => h("option", { value: s.key, selected: r.slot === s.key }, s.label)));
+      list.append(h("div", { class: "ie-sendrow" }, r.d.thumb ? h("img", { alt: "", src: r.d.thumb }) : h("span", { class: "ph" }), h("span", { class: "nm", title: r.d.name }, r.d.name), sel));
+    }
+    const dup = rows.map(r => r.slot).filter(Boolean).filter((x, i, a) => a.indexOf(x) !== i).length > 0;
+    const search = h("input", { type: "search", placeholder: T("Titel suchen (Plex, Sonarr, Radarr) …"), "aria-label": T("Titel suchen"), value: "" }), res = h("div", { class: "ie-sendres" });
+    let t = null;
+    search.oninput = () => { clearTimeout(t); t = setTimeout(async () => {
+      if (!search.value.trim()) { fill(res); return; }
+      try { const r = await api("/slots?" + new URLSearchParams({ world: S.world, q: search.value, limit: 12 })); fill(res, r.length ? r.map(x => h("button", { class: "btn sm", type: "button", onclick: async () => { const full = await load(x.id); if (full) { it = full; rows.forEach(rr => { rr.slot = pre(rr); }); draw(); } } }, `${x.title}${x.year ? " (" + x.year + ")" : ""}`)) : h("span", { class: "hint" }, T("Nichts gefunden"))); } catch (e) { toast(e.message, "bad"); }
+    }, 250); };
+    fill(body, h("p", { class: "hint", style: "margin-top:0" }, T("Die Bilder werden im Poster-Builder des Titels als Hintergründe gesetzt. Gespeichert wird erst dort mit „Poster speichern“.")),
+      it ? h("div", { class: "row wrap" }, h("b", {}, `${it.title}${it.year ? " (" + it.year + ")" : ""}`), h("button", { class: "btn sm ghost", type: "button", onclick: () => { it = null; rows.forEach(rr => { rr.slot = ""; }); draw(); } }, T("Anderer Titel"))) : h("div", {}, search, res),
+      it ? list : null, dup ? h("p", { class: "hint", style: "color:var(--bad)" }, T("Zwei Bilder sind derselben Kachel zugeordnet.")) : null);
+    fill(foot, h("button", { class: "btn primary", disabled: !it || dup || !rows.some(r => r.slot), onclick: go }, icon("build", 16), T("An Builder senden")), h("button", { class: "btn", onclick: () => m.close() }, T("Abbrechen")));
+  };
+  const go = async () => {
+    const list = [];
+    for (const r of rows.filter(x => x.slot)) { const jpg = r.d.srcType === "jpeg"; list.push({ slot: r.slot, blob: await ieFlat(r.d.base, jpg ? "jpg" : "png"), name: `${r.d.name}.${jpg ? "jpg" : "png"}` }); }
+    m.close(); ieClose();
+    if (!IE.open) sendToBuilder(it, list);
+  };
+  rows.forEach(r => { r.slot = pre(r); });
+  draw();
+}
 
 /* ---------------------------------------------------------------------- UI --- */
 function ieUpdateZoomLabel() { const l = $("#iezoom"); if (l) l.textContent = Math.round(IE.view.z * 100) + " %"; }
@@ -821,7 +958,7 @@ function ieHud() {
   if (!hud) return;
   hud.hidden = !b; if (!b) return;
   const pct = Math.round(b.progress * 100), n = 24, on = Math.round(b.progress * n);
-  const names = { detect: T("Suche Schrift im Bild …"), upload: T("Ausschnitt wird vorbereitet …"), queued: T("Wartet auf die Warteschlange …"), loading: T("Modell wird geladen …"), filling: T("Fülle aus der Umgebung …"), done: T("Fertig") };
+  const names = { detect: T("Suche Schrift im Bild …"), upload: T("Ausschnitt wird vorbereitet …"), queued: T("Wartet auf die Warteschlange …"), import: T("Entpacke und lade die Bilder …"), loading: T("Modell wird geladen …"), filling: T("Fülle aus der Umgebung …"), done: T("Fertig") };
   const stage = b.queued ? names.queued : names[b.stage] || names.filling;
   fill(hud, h("div", { class: "ie-hudbox" },
     b.batch ? h("div", { class: "ie-hudb" }, T("Bild {0} von {1}", b.batch.i, b.batch.n)) : null,
@@ -859,11 +996,12 @@ function ieRefresh(light) {
     ieBtn("fit", T("Ganzes Bild anzeigen (0)"), () => { ieFit(); ieRender(); ieUpdateZoomLabel(); }, { disabled: !IE.has }),
     h("span", { class: "vsep" }),
     ieBtn("compare", T("Vorher/Nachher vergleichen (V)"), () => { IE.cmp = !IE.cmp; ieRefresh(); ieRender(); }, { disabled: off || !IE.edited, on: IE.cmp }),
-    ieBtn("folder", T("Weitere Bilder laden"), iePick, { disabled: !!IE.busy })));
+    ieBtn("folder", T("Weitere Bilder oder ZIP laden"), iePick, { disabled: !!IE.busy })));
   fill(IE.strip, IE.docs.length > 1 || (IE.docs.length && IE.mode === "page") ? [
     ...IE.docs.map((d, i) => h("div", { class: "ie-doc" + (i === IE.cur ? " on" : "") + (d.status ? " " + d.status : ""), title: d.name },
       h("button", { class: "ie-dthumb", "aria-label": d.name, onclick: () => ieSwitch(i) }, d.thumb || i === IE.cur && IE.base ? h("img", { alt: "", src: d.thumb || ieThumb() }) : null),
       d.status === "done" || (i !== IE.cur ? d.edited : IE.edited) ? h("i", { class: "ie-dmark" }, "✓") : null,
+      (i === IE.cur ? ieHasSel() : d.maskBox || (d.blocks || []).some(b => b.on)) ? h("i", { class: "ie-dsel", title: T("Hat eine Markierung") }) : null,
       h("button", { class: "ie-dx", title: T("Aus der Liste entfernen"), "aria-label": T("Aus der Liste entfernen"), onclick: () => ieRemoveDoc(i) }, "×"))),
     h("button", { class: "btn sm ie-dadd", disabled: !!IE.busy, onclick: iePick }, icon("plus", 14), T("Bilder"))] : []);
   IE.strip.hidden = !IE.docs.length || (IE.docs.length === 1 && IE.mode !== "page");
@@ -871,17 +1009,21 @@ function ieRefresh(light) {
   ieHud(); ieUpdateZoomLabel();
 }
 function ieField(label, ...kids) { return h("div", { class: "ie-f" }, h("label", {}, label), ...kids); }
-/** A slider with a small reset arrow that jumps back to the default (lit only when the value differs). */
+/** A slider row like in the poster builder: label, slider, number field and a "Default" button (dimmed while the value is the default). */
 function ieSlider(label, key, min, max, unit, onset, off, def, hint) {
-  const out = h("span", { class: "ie-v" }, IE[key] + unit);
-  const rs = h("button", { class: "ie-rs", type: "button", title: T("Auf Standard zurücksetzen"), "aria-label": T("Auf Standard zurücksetzen"), disabled: off || IE[key] === def }, "↺");
-  const inp = h("input", { type: "range", class: "grow", min, max, value: IE[key], disabled: off, "aria-label": label });
-  const set = v => { IE[key] = v; out.textContent = v + unit; rs.disabled = off || v === def; if (onset) onset(); };
-  inp.oninput = e => set(+e.target.value);
-  rs.onclick = () => { inp.value = def; set(def); };
-  const f = ieField(label, h("div", { class: "row" }, inp, out, rs));
-  if (hint) f.title = hint;
-  return f;
+  const inp = h("input", { type: "range", min, max, value: IE[key], disabled: off, "aria-label": label });
+  const rs = h("button", { class: "btn sm breset", type: "button", title: T("Auf Standard zurücksetzen"), disabled: off, onclick: () => { inp.value = def; set(def); } }, T("Standard"));
+  const num = numField(min, max, v => { if (v == null) { num.set(IE[key]); return; } inp.value = v; set(v); }, 1);
+  const show = v => { num.set(v); rs.classList.toggle("dim", v === def); };
+  const set = v => { IE[key] = v; show(v); if (onset) onset(); };
+  inp.oninput = () => set(+inp.value);
+  show(IE[key]);
+  const row = h("div", { class: "brow srow ie-srow" }, h("span", { class: "blab" }, label + (unit.trim() ? ` (${unit.trim()})` : "")), inp, num.el, rs);
+  if (hint) row.title = hint;
+  return row;
+}
+function ieSnapChk(off) {
+  return ieCheck(T("Magnetisch"), () => IE.snap, v => { IE.snap = v; lsSet("p5ieSnap", v ? "1" : "0"); }, off, T("Rastet am Bildrand, an der Mitte und (beim Zuschneiden) an starken Bildkanten ein. Strg gedrückt halten schaltet es kurz aus."));
 }
 const ieDefSize = () => Math.max(4, Math.round(Math.min(IE.w, IE.h) * 0.02));
 function ieCheck(label, get, set, off, title) {
@@ -902,6 +1044,7 @@ function ieSide(off) {
   const sel = ["rect", "ellipse", "lasso", "mbrush", "wand"].includes(IE.tool), brush = IE.tool === "mbrush" || IE.tool === "paint", out = [];
   const ctx = IE.ctx;
   if (ctx && ctx.onSave) out.push(h("button", { class: "btn primary ie-go ie-save", disabled: off, onclick: ieReview, title: T("Vorher und Nachher ansehen, dann speichern") }, icon("check", 18), ctx.saveLabel || T("Prüfen & speichern")));
+  if (sel && IE.tool !== "wand" && IE.tool !== "mbrush") out.push(ieSnapChk(off));
   if (sel) out.push(h("div", { class: "ie-seg", role: "group" },
     h("button", { class: !IE.sub ? "on" : "", disabled: off, onclick: () => { IE.sub = false; ieRefresh(); } }, "+ " + T("Hinzufügen")),
     h("button", { class: IE.sub ? "on" : "", disabled: off, onclick: () => { IE.sub = true; ieRefresh(); } }, "− " + T("Abziehen"))));
@@ -916,8 +1059,7 @@ function ieSide(off) {
     h("div", { class: "ie-ratios" }, IE_RATIOS.map(([id, lab]) => h("button", { class: "btn sm" + (IE.ratio === id ? " on" : ""), disabled: off, onclick: () => { IE.ratio = id; lsSet("p5ieRatio", id); ieCropInit(); ieRefresh(); ieRender(); } }, id === "free" ? T(lab) : lab))),
     ieField(T("Ausgabegröße"), h("select", { disabled: off, "aria-label": T("Ausgabegröße"), onchange: e => { IE.outW = +e.target.value; lsSet("p5ieOutW", IE.outW); ieRender(); } },
       [[0, T("Original-Pixel")], [1000, T("1000 px breit (Plex-Poster 1000 × 1500)")], [1500, T("1500 px breit")], [2000, T("2000 px breit")], [3000, T("3000 px breit")]].map(([v, lab]) => h("option", { value: v, selected: IE.outW === v }, lab)))),
-    ieCheck(T("Über den Rand hinaus erweitern"), () => IE.extend, v => { IE.extend = v; ieRefresh(); }, off, T("Der Rahmen darf größer als das Bild sein; der neue Rand wird aus dem Bild gefüllt (am besten bei ruhigen Hintergründen)")),
-    IE.extend ? h("p", { class: "hint" }, T("Große Erweiterungen wirken oft unnatürlich – bei Gesichtern und klaren Kanten besser nicht.")) : null,
+    ieSnapChk(off),
     h("div", { class: "row wrap" },
       h("button", { class: "btn primary grow", disabled: off, onclick: () => ieCropApply(), style: "justify-content:center" }, icon("crop", 16), T("Anwenden")),
       h("button", { class: "btn", disabled: off, onclick: () => { ieCropInit(); ieRefresh(); ieRender(); } }, T("Zurücksetzen"))));
@@ -927,15 +1069,17 @@ function ieSide(off) {
     IE.blocks.length ? h("div", { class: "ie-blocks" }, h("span", {}, TP(IE.blocks.length, "{0} Textstelle", "{0} Textstellen") + (nOff ? " · " + T("{0} abgewählt", nOff) : "")),
       h("button", { class: "btn sm ghost", disabled: off, onclick: () => { ieSelPush(); IE.blocks.forEach(b => { b.on = false; }); ieRefresh(); ieRender(); } }, T("Alle abwählen")),
       h("button", { class: "btn sm ghost", disabled: off, onclick: () => { ieSelPush(); IE.blocks.forEach(b => { b.on = true; }); ieRefresh(); ieRender(); } }, T("Alle wählen"))) : null,
-    IE.blocks.length ? ieSlider(T("Textrahmen vergrößern"), "pad", 0, 60, " %", () => { lsSet("p5iePad", IE.pad); ieRender(); }, off, 0, T("Vergrößert die Rahmen um erkannte Schrift gleichmäßig – hilft bei Punkten über Buchstaben oder verspielten Schriften")) : null,
+    IE.blocks.length ? ieSlider(T("Textrahmen größer/kleiner"), "pad", -30, 60, " %", () => { lsSet("p5iePad", IE.pad); ieRender(); }, off, 0, T("Vergrößert oder verkleinert die Rahmen um erkannte Schrift gleichmäßig – hilft bei Punkten über Buchstaben, verspielten Schriften oder zu großzügigen Rahmen")) : null,
     ieSlider(T("Weicher Rand beim Füllen"), "grow", 0, 30, " px", () => lsSet("p5ieGrow", IE.grow), off, 8, T("Weitet die Auswahl unsichtbar aus, damit Schatten und weiche Kanten mit verschwinden")),
     ieCheck(T("Korn angleichen"), () => IE.grain, v => { IE.grain = v; lsSet("p5ieGrain", v ? "1" : "0"); }, off, T("Fügt das Filmkorn der Umgebung wieder in die gefüllte Stelle ein, damit sie nicht zu glatt wirkt")),
     h("button", { class: "btn primary ie-go ie-rm", disabled: off || !hasSel, onclick: () => ieRunRemove(), title: T("Auswahl entfernen und aus der Umgebung füllen (Enter)") }, icon("wand", 18), T("Entfernen")),
     h("div", { class: "row wrap ie-sub" },
       h("button", { class: "btn sm", disabled: off || !hasSel, onclick: ieFillColor, title: T("Die Auswahl mit der gewählten Farbe ausfüllen – praktisch bei einfarbigem Hintergrund") }, icon("bucket", 14), T("Mit Farbe füllen")),
-      h("button", { class: "btn sm", disabled: off || !hasSel, onclick: ieClearMask }, icon("close", 14), T("Auswahl aufheben"))));
+      h("button", { class: "btn sm", disabled: off || !hasSel, onclick: ieClearMask }, icon("close", 14), T("Auswahl aufheben")),
+      IE.docs.length > 1 ? h("button", { class: "btn sm", disabled: off || !hasSel, onclick: () => ieTransferSel(), title: T("Legt diese Markierung an derselben relativen Stelle auf alle anderen Bilder – für Poster mit gleichem Text an gleicher Stelle") }, icon("copy", 14), T("Auf alle Bilder übertragen")) : null));
   if (IE.docs.length > 1) out.push(h("h3", { class: "ie-h" }, T("Stapel")),
     h("p", { class: "hint", style: "margin:0" }, T("Wendet Schritte auf alle {0} Bilder an. Danach prüfst du jedes einzeln.", IE.docs.length)),
+    ieHasSel() ? ieCheck(T("Markierung dieses Bildes auf alle übertragen und entfernen"), () => IE.batchOpt.sel, v => { IE.batchOpt.sel = v; }, off, T("Die Stelle, die du hier markiert hast, wird bei allen Bildern an derselben relativen Position entfernt")) : null,
     ieCheck(T("Zuschneiden (Format aus „Zuschneiden“)"), () => IE.batchOpt.crop, v => { IE.batchOpt.crop = v; }, off),
     ieCheck(T("Text erkennen und entfernen"), () => IE.batchOpt.text, v => { IE.batchOpt.text = v; }, off),
     h("button", { class: "btn ie-go", disabled: off, onclick: ieBatch }, icon("wand", 18), T("Auf alle Bilder anwenden")));
@@ -944,6 +1088,8 @@ function ieSide(off) {
       h("select", { disabled: off, "aria-label": T("Format"), onchange: e => { IE.fmt = e.target.value; ieRefresh(); } }, h("option", { value: "png", selected: IE.fmt === "png" }, "PNG"), h("option", { value: "jpg", selected: IE.fmt === "jpg" }, "JPG")),
       h("span", { class: "grow" })),
     IE.fmt === "jpg" ? ieSlider(T("Qualität"), "quality", 60, 100, " %", null, off, 90) : null,
+    !(IE.ctx && IE.ctx.noBuilder) ? h("button", { class: "btn ie-go", disabled: off, onclick: () => ieSend(false), title: T("Das Bild als Hintergrund in den Poster-Builder eines Titels geben") }, icon("build", 18), T("An Builder senden")) : null,
+    !(IE.ctx && IE.ctx.noBuilder) && IE.docs.length > 1 ? h("button", { class: "btn ie-go", disabled: off, onclick: () => ieSend(true), title: T("Alle Bilder den Staffeln eines Titels zuordnen und im Builder als Hintergründe setzen") }, icon("build", 18), T("Alle an Builder senden")) : null,
     h("button", { class: "btn ie-go", disabled: off, onclick: () => ieExport(false) }, icon("download", 18), T("Auf diesem Gerät speichern")),
     IE.docs.length > 1 ? h("button", { class: "btn ie-go", disabled: off, onclick: () => ieExport(true) }, icon("download", 18), T("Alle als ZIP speichern")) : null,
     h("p", { class: "hint" }, IE.has ? T("{0} × {1} px", IE.w, IE.h) : ""),

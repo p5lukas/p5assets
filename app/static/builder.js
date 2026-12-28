@@ -266,12 +266,12 @@ function drawTracked(ctx, text, cx, y, track) {
 
 /** A number field (in percent) with − / + buttons for steps of 1 %: next to every slider, to type a value or click in single steps.
  *  onSet(v) gets the new value (0–1 scale, clamped), or null when the text is not a number (then show the old value again). */
-function numField(min, max, onSet) {
+function numField(min, max, onSet, scale = 100) {      // scale 100: shares (0–1) shown as percent; scale 1: the plain number (image editor)
   let cur = min;
-  const clamp = v => Math.min(max, Math.max(min, v)), pctOf = v => Math.round(v * 100);
-  const inp = h("input", { type: "number", class: "bnum-in", min: pctOf(min), max: pctOf(max), step: 1, inputmode: "numeric", "aria-label": T("Wert in Prozent") });
-  const commit = () => { const n = parseFloat(inp.value); if (Number.isNaN(n)) onSet(null); else onSet(clamp(Math.round(n) / 100)); };
-  const bump = d => onSet(clamp((pctOf(cur) + d) / 100));
+  const clamp = v => Math.min(max, Math.max(min, v)), pctOf = v => Math.round(v * scale);
+  const inp = h("input", { type: "number", class: "bnum-in", min: pctOf(min), max: pctOf(max), step: 1, inputmode: "numeric", "aria-label": scale === 100 ? T("Wert in Prozent") : T("Wert") });
+  const commit = () => { const n = parseFloat(inp.value); if (Number.isNaN(n)) onSet(null); else onSet(clamp(Math.round(n) / scale)); };
+  const bump = d => onSet(clamp((pctOf(cur) + d) / scale));
   inp.addEventListener("change", commit);
   inp.addEventListener("keydown", e => {
     if (e.key === "Enter") { commit(); inp.blur(); }
@@ -897,6 +897,15 @@ function makeBuilder(opts) {
     try { const st = await api("/styles"); presets = st.presets || {}; defaultName = st.default || null; LOOK_DEFAULT = defaultName && presets[defaultName] ? presets[defaultName] : {}; } catch { /* optional */ }
     Object.assign(G, DEF());                                                    // a new look starts from the default (the built-in values or the preset chosen as default)
     try { const pr = (await api(`/items/${projId}/builder`)).project; if (pr) { applyProject(pr); lookNote.hidden = false; } } catch { /* optional */ }
+    if (S.builderPreset && S.builderPreset.id === it.id) {                       // pictures sent from the image editor: they become the backgrounds
+      const pre = S.builderPreset.list; S.builderPreset = null; let first = null;
+      for (const x of pre) {
+        if (!P[x.slot]) continue;
+        const f = new File([x.blob], x.name, { type: x.blob.type }), u = URL.createObjectURL(f);
+        await setBg(x.slot, { url: u, preview: u, name: f.name, file: f, source: T("Bildbearbeitung") }); first = first || x.slot;
+      }
+      if (first) { sel = first; toast(TP(pre.length, "Ein Bild aus der Bildbearbeitung als Hintergrund gesetzt ✓", "{0} Bilder aus der Bildbearbeitung als Hintergründe gesetzt ✓"), "ok"); }
+    }
     drawPresets(); syncControls(); paintAll(); loadLogos();
     if (cards[sel]) cards[sel].scrollIntoView({ block: "nearest" });
   })();
