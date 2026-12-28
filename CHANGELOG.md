@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12.6 – 2027-01-05
+
+**New – image editor**
+- **Simple view on the phone** (like “Clean Up” in Apple Photos): a big picture and one bottom bar with *Undo, Text, Paint, Eraser, Remove* plus *Done*. “Text” detects text only when you tap it. Everything else (crop, lasso, magic wand, colours, stack, export, models) is behind “Advanced”; “Simple view” switches back, and the choice is remembered. Tablets and desktop keep the full editor.
+- **Series view – “Edit all”:** sends all existing posters of a series (series poster, specials, seasons) to the editor as one stack. Mark or detect the text once, copy it to all images, then **“Save all”** replaces every changed poster at once (with a confirmation that shows the number; untouched pictures are left alone). “Review & save” per picture still works.
+
+**Fixed**
+- Leaving the editor through the logo or the settings no longer leaves the page locked (no scrolling).
+
+**Checked**
+- Translations (placeholders, spacing, wording), JavaScript syntax of all files, stricter lint rules for the Python code and the layout on phone, tablet and desktop were re-checked.
+
 ## 0.12.5 – 2027-01-02
 
 **New**

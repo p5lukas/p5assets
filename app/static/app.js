@@ -673,6 +673,7 @@ function statsCsv(d) {
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 async function statsPage() {
+  if (typeof ieRelease === "function") ieRelease();
   S.view = "stats"; clearInterval(S.logTimer); clearInterval(S.upTimer);
   checkAlerts(true);
   const back = () => dashboard();
@@ -729,6 +730,7 @@ async function statsPage() {
 
 /* ========================================================== diagnosis === */
 async function diagPage() {
+  if (typeof ieRelease === "function") ieRelease();
   S.view = "diag"; clearInterval(S.logTimer); clearInterval(S.upTimer);
   checkAlerts(true);
   const back = () => dashboard();
@@ -759,6 +761,7 @@ async function diagPage() {
 
 /* =============================================================== logs === */
 async function logsPage() {
+  if (typeof ieRelease === "function") ieRelease();
   S.view = "logs";
   checkAlerts(true);
   clearInterval(S.logTimer);
@@ -861,6 +864,7 @@ async function logsPage() {
 
 /* ========================================================== dashboard === */
 function dashboard(opts) {
+  if (typeof ieRelease === "function") ieRelease();
   const keep = !!(opts && opts.keep === true);       // after a language switch: rebuild from the data we already have
   S.view = "dash";
   const qInput = h("input", { type: "search", placeholder: T("Titel suchen …"), title: T("Tastenkürzel: / springt hierher"), id: "q", value: S.q, autocomplete: "off", enterkeyhint: "search", "aria-label": T("Titel suchen"), oninput: debounce(async e => { S.q = e.target.value; await loadItems(); renderChips(); renderGrid(); }, 150) });
@@ -1380,7 +1384,11 @@ async function openItem(id) {
     const tpdb = h("button", { class: "btn sm", title: T("ThePosterDB durchsuchen: im Fenster öffnest du die Suche und legst danach das heruntergeladene Set ab"), onclick: () => openPosterDbSet(it, draw) }, icon("search", 14), T("ThePosterDB"));
     const mediux = h("button", { class: "btn sm", title: T("Die MediUX-Seite dieser Serie öffnen; das heruntergeladene Set legst du danach hier ab"), onclick: () => openMediuxSet(it, draw) }, icon("search", 14), T("MediUX"));
     const build = h("button", { class: "btn sm", title: T("Poster selbst bauen: textloses Poster, Logo oder Titel und Staffeltext"), onclick: () => startBuilder() }, icon("build", 14), T("Bauen"));
-    return h("div", { class: "dlbar row wrap" }, selMode ? null : upload, selMode ? null : tpdb, selMode ? null : mediux, selMode ? null : build,
+    const editAll = h("button", { class: "btn sm", title: T("Alle vorhandenen Poster dieser Serie als Stapel in den Bildeditor schicken"), onclick: async () => {
+      for (const k of have) await imgEditOpen({ src: `/api/download/${it.id}/${k}`, name: slotLabel(k, it.type), item: it, slot: k, title: `${it.title} – ${slotLabel(k, it.type)}`, saveLabel: T("Als Poster speichern"), onSave: ieSaveToSlot(it, k, draw) });
+      if (typeof ieSwitch === "function" && IE.open && IE.docs.length > 1) ieSwitch(0);
+    } }, icon("brush", 14), T("Alle bearbeiten"));
+    return h("div", { class: "dlbar row wrap" }, selMode ? null : upload, selMode ? null : tpdb, selMode ? null : mediux, selMode ? null : build, selMode || !have.length ? null : editAll,
       !have.length ? null : selMode ? [
         h("span", { class: "hint", style: "margin:0" }, T("{0} von {1} ausgewählt – Kacheln antippen", sel.size, have.length)),
         h("button", { class: "btn sm", onclick: () => { if (sel.size === have.length) sel.clear(); else have.forEach(k => sel.add(k)); draw(it); } }, sel.size === have.length ? T("Alle abwählen") : T("Alle wählen")),
@@ -2713,6 +2721,7 @@ const STEP_GROUPS = [["Verbindungen", ["plex", "libs", "arr"]], ["Welten", ["wor
 const stepList = () => ["welcome", "plex", "libs", "arr", "worlds", ...(cfg().worlds.length > 1 ? ["assign"] : []), "apis", "notify", "auth", "done"];
 
 async function wizard(settings = false) {
+  if (typeof ieRelease === "function") ieRelease();
   S.view = "wiz";
   S.wizSettings = settings;
   S.navList = settings;        // on phones the settings start with the list of pages

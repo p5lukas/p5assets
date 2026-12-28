@@ -158,6 +158,18 @@ def browse(url: str, problems: list[str]) -> None:
                 page.set_input_files("#picker", {"name": "t.png", "mimeType": "image/png", "buffer": mock_servers.jpg("Editor", (600, 900))})
                 page.wait_for_selector(".ie-empty", state="hidden")
                 overflow("editor")
+                if page.evaluate("innerWidth") <= 600:
+                    page.evaluate("ieSetSimple(true)")
+                    page.wait_for_selector(".ie-sbar")
+                    if page.locator(".ie-sbtn").count() != 5 or not page.locator(".ie-sgo").is_disabled():
+                        problems.append(f"{tag} editor: simple phone bar is wrong")
+                    if page.locator(".ie-tool").first.is_visible():
+                        problems.append(f"{tag} editor: tool row still visible in the simple view")
+                    page.evaluate("IE.blocks = [{ pts: [[50, 50], [200, 50], [200, 100], [50, 100]], on: true }]; ieRefresh()")
+                    if page.locator(".ie-sgo").is_disabled() and not page.evaluate("IE.engines && IE.engines.engines.some(e => !e.ready)"):
+                        problems.append(f"{tag} editor: remove stays disabled although text is marked")
+                    page.evaluate("IE.blocks = []; ieSetSimple(false)")
+                    page.wait_for_selector(".ie-tool")
                 if page.evaluate("document.documentElement.scrollHeight - innerHeight") > 2:
                     problems.append(f"{tag} editor: the page scrolls ({page.evaluate('document.documentElement.scrollHeight - innerHeight')} px too tall)")
                 geo = page.evaluate("(() => { const r = IE.cv.getBoundingClientRect(); return [r.x, r.y, IE.view.x, IE.view.y, IE.view.z]; })()")
