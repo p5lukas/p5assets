@@ -78,20 +78,24 @@ function iefxSpawn(fx, r, t) {
     if (u < 0 || v < 0 || u >= fx.zw || v >= fx.zh) continue;
     const o = (v * fx.zw + u) * 4;
     if (Math.random() * 255 > fx.zd[o + 3]) continue;
-    return { x: ix, y: iy, c: [fx.cd[o], fx.cd[o + 1], fx.cd[o + 2]], t0: t, die: t + 2.5 + Math.random() * 2.5, ph: Math.random() * 6.28, sz: 1.4 + Math.random() * 1.8 };
+    const big = Math.random() < 0.14;
+    return { x: ix, y: iy, c: [fx.cd[o], fx.cd[o + 1], fx.cd[o + 2]], t0: t, die: t + 2.2 + Math.random() * 2.8, ph: Math.random() * 6.28, sz: big ? 3 + Math.random() * 2.5 : 1.5 + Math.random() * 1.6, big, rise: 5 + Math.random() * 9 };
   }
   return null;
 }
 /** Particles hover over the whole marked area (also the part that is visible when zoomed in) until the result is there; they get denser with time and progress. */
 function iefxParticles(ctx, fx, t, dens, mul) {
   const { z, x, y } = IE.view, zb = fx.zb;
+  // the number of particles follows the speed of the device: slower than ~30 fps → fewer, fast again → more
+  const now = performance.now(); fx.dt = fx.dt ? fx.dt * 0.9 + (now - fx.lastT) * 0.1 : 16; fx.lastT = now;
+  if (now - (fx.perfT || 0) > 600) { fx.perfT = now; IE.perf = fx.dt > 34 ? Math.max(0.35, IE.perf * 0.85) : fx.dt < 22 ? Math.min(1, IE.perf * 1.08) : IE.perf; }
   const r = { x0: Math.max(0, x + zb.x0 * z), y0: Math.max(0, y + zb.y0 * z), x1: Math.min(IE.cw, x + zb.x1 * z), y1: Math.min(IE.ch, y + zb.y1 * z) };
   if (r.x1 <= r.x0 || r.y1 <= r.y0) return;
-  const pool = fx.pool, target = Math.round(Math.min(900, Math.max(60, (r.x1 - r.x0) * (r.y1 - r.y0) / 500)) * dens);
-  let budget = 260;
+  const pool = fx.pool, target = Math.round(Math.min(1800, Math.max(90, (r.x1 - r.x0) * (r.y1 - r.y0) / 260)) * dens * IE.perf);
+  let budget = 320;
   for (let i = 0; i < pool.length; i++) {
     const p = pool[i], sx = x + p.x * z, sy = y + p.y * z;
-    if (t >= p.die || sx < r.x0 - 20 || sx > r.x1 + 20 || sy < r.y0 - 20 || sy > r.y1 + 20) { pool[i] = budget-- > 0 ? iefxSpawn(fx, r, t) : null; }
+    if (t >= p.die || sx < r.x0 - 24 || sx > r.x1 + 24 || sy < r.y0 - 24 || sy > r.y1 + 24) { pool[i] = budget-- > 0 ? iefxSpawn(fx, r, t) : null; }
   }
   fx.pool = pool.filter(Boolean);
   while (fx.pool.length < target && budget-- > 0) { const p = iefxSpawn(fx, r, t); if (p) fx.pool.push(p); }
@@ -100,15 +104,22 @@ function iefxParticles(ctx, fx, t, dens, mul) {
 }
 function iefxDrawPool(ctx, fx, t, mul) {
   const { z, x, y } = IE.view;
+  ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
   for (const p of fx.pool) {
-    const age = t - p.t0, a = Math.min(1, age / 0.4, (p.die - t) / 0.6) * 0.9 * mul;
+    const age = t - p.t0, a = Math.min(1, age / 0.35, (p.die - t) / 0.6) * mul;
     if (a <= 0) continue;
-    const px = x + p.x * z + Math.sin(p.ph + t * 0.9) * 7, py = y + p.y * z + Math.cos(p.ph * 1.3 + t * 0.7) * 7 - age * 4;
-    ctx.fillStyle = `rgba(${Math.min(255, p.c[0] + 60)},${Math.min(255, p.c[1] + 90)},${Math.min(255, p.c[2] + 60)},${a})`;
+    const wob = (u) => [Math.sin(p.ph + u * 0.9) * 9 + Math.sin(p.ph * 2.1 + u * 2.3) * 3, Math.cos(p.ph * 1.3 + u * 0.7) * 9 - (u - p.t0) * p.rise];
+    const [wx, wy] = wob(t), px = x + p.x * z + wx, py = y + p.y * z + wy, c = p.c, col = `${Math.min(255, c[0] + 90)},${Math.min(255, c[1] + 120)},${Math.min(255, c[2] + 90)}`;
+    if (p.big) {                                                          // larger sparks get a short glowing tail
+      const [qx, qy] = wob(t - 0.18);
+      ctx.strokeStyle = `rgba(${col},${a * 0.35})`; ctx.lineWidth = p.sz * 0.8; ctx.beginPath(); ctx.moveTo(x + p.x * z + qx, y + p.y * z + qy); ctx.lineTo(px, py); ctx.stroke();
+      ctx.fillStyle = `rgba(${col},${a * 0.25})`; ctx.beginPath(); ctx.arc(px + p.sz / 2, py + p.sz / 2, p.sz * 1.4, 0, 6.283); ctx.fill();
+    }
+    ctx.fillStyle = `rgba(${col},${Math.min(1, a * 1.1)})`;
     ctx.fillRect(px, py, p.sz, p.sz);
   }
+  ctx.restore();
 }
-
 /** Prepares the animation for one fill (box = box of the marks in image pixels). */
 function iefxStart(base, eff, b) {
   const pad = Math.round(Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.1) + 8;
@@ -142,13 +153,24 @@ function iefxGlowDraw(ctx, fx, alpha) {
   ctx.restore();
 }
 
+/** Rings run outwards from the marked places in a steady rhythm. */
+function iefxRings(ctx, fx, t) {
+  const { z, x, y } = IE.view, comps = fx.comps.slice(0, 6);
+  ctx.save(); ctx.lineWidth = 2;
+  for (const m of comps) for (let k = 0; k < 2; k++) {
+    const ph = ((t / 1.9) + k * 0.5) % 1, R = (Math.min(m.r, 90) * 0.25 + Math.min(m.r, 90) * 0.75 * ph + 4) * z;
+    ctx.strokeStyle = `rgba(120,255,170,${(1 - ph) * 0.55})`; ctx.beginPath(); ctx.arc(x + m.cx * z, y + m.cy * z, R, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+}
 /** While the server works. */
 function iefxBusy(ctx) {
   const fx = IE.fx, mode = IE.anim;
   if (!fx || mode === "off") return;
   const t = (performance.now() - fx.t0) / 1000, prog = IE.busy ? IE.busy.progress : 0, { z, x, y } = IE.view, b = fx.box;
-  const pulse = 0.55 + 0.35 * Math.sin(t * 3.2);
-  iefxGlowDraw(ctx, fx, pulse);
+  const pulse = 0.7 + 0.3 * Math.sin(t * (3.2 + prog * 4));
+  iefxGlowDraw(ctx, fx, pulse); iefxGlowDraw(ctx, fx, pulse * 0.6);
+  iefxRings(ctx, fx, t);
   if (mode === "contour" || iefxReduced()) {
     const c = iefxLayer(), p = (t * 0.55) % 1.6 - 0.3, bx = x + b.x0 * z, bw = (b.x1 - b.x0) * z, by = y + b.y0 * z, bh = (b.y1 - b.y0) * z;
     const g = c.createLinearGradient(bx + bw * (p - 0.18), 0, bx + bw * (p + 0.18), 0);
@@ -162,11 +184,15 @@ function iefxBusy(ctx) {
   const c = iefxLayer(); iefxShape(c, fx);
   ctx.save(); ctx.globalAlpha = Math.min(1, d * 1.15); ctx.drawImage(iefxTmp, 0, 0, IE.cw, IE.ch); ctx.restore();
   fx.tlast = t;
-  iefxParticles(ctx, fx, t, 0.3 + 0.7 * Math.max(1 - Math.exp(-t / 7), prog), 1);
+  iefxParticles(ctx, fx, t, Math.min(1.25, 0.45 + 0.55 * Math.max(1 - Math.exp(-t / 5), prog) + (prog > 0.85 ? 0.25 : 0)), 1);
 }
 
 /** The result is in: a soft circle opens in every marked place and shows the new picture; its edge glows for a moment. */
-function iefxRevealStart(fx) { IE.reveal = IE.anim === "off" ? null : { t0: performance.now(), fx }; }
+function iefxRevealStart(fx) {
+  if (IE.anim === "off") { IE.reveal = null; return; }
+  const burst = fx.pool.slice(0, 380).map(p => { const a = Math.random() * 6.283, sp = 70 + Math.random() * 230; return { p, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp }; });
+  IE.reveal = { t0: performance.now(), fx, burst };
+}
 function iefxReveal(ctx) {
   const r = IE.reveal, fx = r.fx, k = Math.min(1, (performance.now() - r.t0) / 1000);
   if (k >= 1) { IE.reveal = null; return; }
@@ -180,6 +206,15 @@ function iefxReveal(ctx) {
     c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.fill();
   }
   ctx.drawImage(iefxTmp, 0, 0, IE.cw, IE.ch);
-  iefxDrawPool(ctx, fx, fx.tlast || 0, 1 - k);
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  const u = k * 1.0;                                                       // the particles burst outwards while the new picture opens
+  for (const b of r.burst) {
+    const p = b.p, a = (1 - k) * (1 - k), px = x + p.x * z + b.vx * u, py = y + p.y * z + b.vy * u, c = p.c;
+    ctx.fillStyle = `rgba(${Math.min(255, c[0] + 100)},${Math.min(255, c[1] + 130)},${Math.min(255, c[2] + 100)},${a})`; ctx.fillRect(px, py, p.sz + 0.6, p.sz + 0.6);
+  }
+  for (const m of comps) {                                                  // and a bright ring marks the edge of the opening circle
+    const R = Math.min(m.r, 90) * 1.3 * e * z + 1; ctx.strokeStyle = `rgba(160,255,200,${(1 - k) * 0.9})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x + m.cx * z, y + m.cy * z, R, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
   iefxGlowDraw(ctx, fx, (1 - k) * 0.9);
 }

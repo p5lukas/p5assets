@@ -1501,8 +1501,9 @@ function slotActions(it, key, box, draw, extra) {
   const seeNew = fresh ? [TP(fresh, "Neues Textless-Poster ansehen", "{0} neue Textless-Poster ansehen"), async () => { await api(`/items/${it.id}/${key}/watch/seen`, { json: {} }).catch(() => {}); searchOnline(it, key, draw); }] : null;
   const plex = it.slots[key] && it.slots[key].plex_thumb ? [T("Plex-Poster übernehmen"), () => takePlexPoster(it, key, draw)] : null;
   // [label, action, class, icon]: the entries with an icon are the three buttons of the bar, the others sit behind "⋯"
+  const edit = [T("Bearbeiten"), () => editForSlot(it, key, draw, `/api/download/${it.id}/${key}`, it.title), "", "brush"];
   return hoverBar(box, exists
-    ? [[T("Ersetzen"), pick, "", "replace"], [T("Online suchen"), () => searchOnline(it, key, draw), "", "search"], build ? [T("Bauen"), build, "", "build"] : null,
+    ? [[T("Ersetzen"), pick, "", "replace"], edit, [T("Online suchen"), () => searchOnline(it, key, draw), "", "search"], build ? [T("Bauen"), build, "", "build"] : null,
        seeNew, col, [T("Herunterladen"), () => downloadSlot(it, key, draw)], later,
        it.type === "show" ? [T("Auf alle …"), () => openApplyAll(it, key, draw)] : null, [T("Löschen"), del, "danger"]]
     : [[T("Hochladen"), pick, "", "upload"], [T("Online suchen"), () => searchOnline(it, key, draw), "", "search"], build ? [T("Bauen"), build, "", "build"] : null, seeNew, plex, col, later]);
@@ -1687,7 +1688,7 @@ function collectionActionList(g, change) {
     try { const r = await api(`/collection-poster?id=${encodeURIComponent(cid)}`, { method: "DELETE" }); undoToast(T("Gelöscht"), r, null); change({ ...p, exists: false, v: 0 }); } catch (e) { toast(e.message, "bad"); }
   };
   return exists
-    ? [[T("Ersetzen"), pick], [T("Vorschau"), () => openCollectionPreview(g, change)], [T("Online suchen"), search], [T("Bauen"), () => g.build()], [T("Herunterladen"), download], [T("Löschen"), del, "danger"]]
+    ? [[T("Ersetzen"), pick], [T("Bearbeiten"), () => collectionEdit(g, change), "", "brush"], [T("Vorschau"), () => openCollectionPreview(g, change)], [T("Online suchen"), search], [T("Bauen"), () => g.build()], [T("Herunterladen"), download], [T("Löschen"), del, "danger"]]
     : [[T("Hochladen"), pick], [T("Online suchen"), search], [T("Bauen"), () => g.build()]];
 }
 /** Buttons for the preview: the first one is the primary action. */
@@ -1697,10 +1698,15 @@ function collectionButtons(g, change, close) {
 }
 /** The hover menu of a collection poster, like on every other tile. */
 function collectionActions(g, box, change, keepPreview) {
-  const list = collectionActionList(g, change).filter(([l]) => keepPreview || l !== T("Vorschau")).map(([label, fn, cls = ""]) => [label, fn, cls, ({ [T("Ersetzen")]: "replace", [T("Hochladen")]: "upload", [T("Online suchen")]: "search", [T("Bauen")]: "build" })[label]]);
+  const list = collectionActionList(g, change).filter(([l]) => keepPreview || l !== T("Vorschau")).map(([label, fn, cls = ""]) => [label, fn, cls, ({ [T("Ersetzen")]: "replace", [T("Bearbeiten")]: "brush", [T("Hochladen")]: "upload", [T("Online suchen")]: "search", [T("Bauen")]: "build" })[label]]);
   const el = hoverBar(box, list);
   el.preview = () => openCollectionPreview(g, change);
   return el;
+}
+/** The image editor on the poster of a collection; the result replaces it (same way as an uploaded file). */
+function collectionEdit(g, change) {
+  imgEditOpen({ src: `/api/collection-poster?id=${encodeURIComponent(g.id)}&download=true`, name: g.title, noBuilder: true, title: `${g.title} – ${T("Collection-Poster")}`, saveLabel: T("Als Poster speichern"),
+    onSave: async (blob, filename) => { const np = await uploadCollectionPoster(g.id, g.title, new File([blob], filename, { type: blob.type })); if (np) change(np); } });
 }
 const COLPOSTER_NO_DIR = () => T("Für diese Welt ist kein Collection-Ordner bekannt (Einstellungen → Welten)");
 

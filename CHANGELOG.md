@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.4 – 2026-12-31
+
+**New – image editor**
+- **Everything on one screen:** the editor now fills exactly the screen height and the page itself never scrolls, so pinching or the wheel only ever zooms the picture. A single toolbar row on top, the picture area in the middle with the hint as a short fading label, the picture strip as a narrow column on the left, and a side panel with its own scroll and collapsible sections (stack, export). `Tab` hides or shows the side panel (remembered). On a phone the panel is a bottom sheet with the tabs Tool / Remove / More, always showing the “Remove” button when something is marked, and it can be folded away.
+- **Progress out of the way:** the progress now sits in the side panel (in the sheet header on a phone) with phase, a thin bar, percent, time left and “Cancel” – nothing covers the poster any more. The “Remove” button turns into “Cancel” while it works.
+- **Livelier animation:** more particles (adapting to the speed of the device), larger sparks with a glowing tail, rings running outwards from the marks, a stronger glow that pulses faster towards the end, and a burst with a bright ring when the result is revealed.
+
+**New – dashboard**
+- **Brush on the poster:** every poster tile (titles, seasons, Coming soon, collections) has a brush button in its hover bar that opens the editor with that poster; saving replaces it (the old one goes to the trash as usual).
+
 ## 0.12.3 – 2026-12-30
 
 **New – image editor**

@@ -20,6 +20,8 @@ Object.assign(ICONS, {
   wand: [{ d: "M15 4V2" }, { d: "M15 16v-2" }, { d: "M8 9h2" }, { d: "M20 9h2" }, { d: "M17.8 11.8L19 13" }, { d: "M15 9h.01" }, { d: "M17.8 6.2L19 5" }, { d: "M3 21l9-9" }, { d: "M12.2 6.2L11 5" }],
   bucket: [{ d: "M4 11l7-7 9 9-7 7z" }, { d: "M20 17c1 1.5 1.5 2.5 1.5 3.5a1.5 1.5 0 0 1-3 0c0-1 .5-2 1.5-3.5z" }],
   close: [{ d: "M6 6l12 12" }, { d: "M18 6L6 18" }],
+  panel: [{ d: "M4 5h16v14H4z" }, { d: "M15 5v14" }],
+  chev: [{ d: "M6 9l6 6 6-6" }],
   check: [{ d: "M20 6L9 17l-5-5" }],
 });
 
@@ -27,7 +29,7 @@ Object.assign(ICONS, {
 const IE = {
   open: false, mode: "page", root: null, docs: [], cur: -1, has: false,
   w: 0, h: 0, name: "bild", base: null, orig: null, mask: null, maskBox: null, undo: [], redo: [], view: { z: 1, x: 0, y: 0 }, fitMode: true, blocks: [], ctx: null, srcType: "png", edited: false, crop: null, status: "",
-  tool: "rect", sub: false, size: 40, color: "#000000", grow: +(lsGet("p5ieGrow") || 8), snap: lsGet("p5ieSnap") !== "0", guides: null, edgeCache: null, grain: lsGet("p5ieGrain") !== "0", anim: lsGet("p5ieAnim") || "dissolve",
+  tool: "rect", sub: false, size: 40, color: "#000000", grow: +(lsGet("p5ieGrow") || 8), snap: lsGet("p5ieSnap") !== "0", tab: "tool", sheetMin: false, sideHidden: lsGet("p5ieSide") === "0", sec: (() => { try { return JSON.parse(lsGet("p5ieSec") || "{}"); } catch { return {}; } })(), perf: 1, guides: null, edgeCache: null, grain: lsGet("p5ieGrain") !== "0", anim: lsGet("p5ieAnim") || "dissolve",
   tol: +(lsGet("p5ieTol") || 28), pad: +(lsGet("p5iePad") || 0), contig: lsGet("p5ieContig") !== "0", ratio: lsGet("p5ieRatio") || "2:3", outW: +(lsGet("p5ieOutW") || 0),
   engines: null, busy: null, dl: {}, cmp: false, cmpX: 0.5, shape: null, cursor: null, reveal: null, fx: null, space: false, fmt: "png", quality: 90, hover: -1,
   cv: null, ptrs: new Map(), gesture: null, drag: null, raf: 0, ro: null, batchOpt: { crop: true, text: true, sel: false },
@@ -81,7 +83,7 @@ async function imgEditOpen(opts) {
 }
 function ieClose() {
   if (IE.busy) return;
-  IE.open = false; ieStopRaf();
+  IE.open = false; ieStopRaf(); document.documentElement.classList.remove("ie-lock");
   IE.ro && IE.ro.disconnect();
   const on = IE.docs[IE.cur] && IE.docs[IE.cur].ctx && IE.docs[IE.cur].ctx.onClose;
   if (IE.mode === "overlay" && IE.root) IE.root.remove();
@@ -90,6 +92,7 @@ function ieClose() {
 }
 function ieBuild(mode) {
   IE.open = true; IE.mode = mode;
+  document.documentElement.classList.add("ie-lock");
   const stage = h("div", { class: "ie-stage" });
   IE.cv = h("canvas", { class: "ie-cv" });
   IE.hud = h("div", { class: "ie-hud", hidden: true });
@@ -100,11 +103,14 @@ function ieBuild(mode) {
         h("button", { class: "btn primary", onclick: iePick }, icon("upload"), T("Bilder oder ZIP wählen")),
         h("button", { class: "btn", onclick: iePickFolder }, icon("folder"), T("Ordner wählen")))));
   IE.chip = h("button", { class: "ie-chip", hidden: true, type: "button", onclick: () => ieUndo() }, icon("close", 14), T("Auswahl verwerfen"));
-  stage.append(IE.cv, IE.hud, IE.empty, IE.chip);
-  IE.stage = stage; IE.bar = h("div", { class: "ie-bar" }); IE.hint = h("div", { class: "ie-hint" }); IE.side = h("aside", { class: "ie-side" }); IE.strip = h("div", { class: "ie-docs" });
+  IE.hint = h("div", { class: "ie-hint" });
+  stage.append(IE.cv, IE.hint, IE.empty, IE.chip);
+  IE.stage = stage; IE.bar = h("div", { class: "ie-bar" }); IE.side = h("aside", { class: "ie-side" }); IE.strip = h("div", { class: "ie-docs" });
   const back = h("button", { class: "btn tb", onclick: ieClose }, icon("back"), h("span", { class: "lbl" }, mode === "page" ? T("Zurück zum Dashboard") : T("Zurück")));
   IE.title = h("div", { class: "ie-title" });
-  const main = h("main", { class: "ie" }, IE.bar, IE.hint, IE.strip, h("div", { class: "ie-body" }, stage, IE.side));
+  IE.body = h("div", { class: "ie-body" }, IE.strip, stage, IE.side);
+  const main = h("main", { class: "ie" }, IE.bar, IE.body);
+  IE.main = main;
   if (mode === "page") {
     fill(app, h("header", { class: "top" }, h("div", { class: "in" }, logoEl("edit"), h("div", { class: "spacer" }), back,
       h("button", { class: "btn tb icon", title: T("Einstellungen"), onclick: () => wizard(true) }, icon("gear", 20)))), main);
@@ -117,10 +123,20 @@ function ieBuild(mode) {
   IE.ro && IE.ro.disconnect();
   IE.ro = new ResizeObserver(() => { ieSize(); if (IE.fitMode) ieFit(); ieRender(); });
   IE.ro.observe(stage);
-  ieSize(); if (IE.has) ieFit();
+  ieLayout(); ieSize(); if (IE.has) ieFit();
   ieRefresh(); ieRender();
   api("/imgedit/engines").then(d => { IE.engines = d; ieRefresh(); }).catch(e => toast(e.message, "bad"));
 }
+/** The editor is as tall as the screen (page mode: below the header); the page itself never scrolls, so pinching and the wheel only ever zoom the picture. */
+function ieLayout() {
+  if (!IE.open || !IE.main) return;
+  if (IE.mode === "page") { const top = IE.main.getBoundingClientRect().top + window.scrollY; IE.main.style.height = Math.max(320, (window.visualViewport ? window.visualViewport.height : window.innerHeight) - top) + "px"; }
+  else IE.main.style.height = "";
+}
+window.addEventListener("resize", () => ieLayout());
+window.addEventListener("orientationchange", () => setTimeout(ieLayout, 200));
+matchMedia("(max-width:860px)").addEventListener("change", () => { if (IE.open) { ieLayout(); ieRefresh(); } });
+document.addEventListener("gesturestart", e => { if (IE.open) e.preventDefault(); });      // Safari: no page zoom while editing
 
 function ieSize() {
   const r = IE.stage.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
@@ -957,21 +973,21 @@ function ieHud() {
   const hud = IE.hud, b = IE.busy;
   if (!hud) return;
   hud.hidden = !b; if (!b) return;
-  const pct = Math.round(b.progress * 100), n = 24, on = Math.round(b.progress * n);
+  const pct = Math.round(b.progress * 100);
   const names = { detect: T("Suche Schrift im Bild …"), upload: T("Ausschnitt wird vorbereitet …"), queued: T("Wartet auf die Warteschlange …"), import: T("Entpacke und lade die Bilder …"), loading: T("Modell wird geladen …"), filling: T("Fülle aus der Umgebung …"), done: T("Fertig") };
   const stage = b.queued ? names.queued : names[b.stage] || names.filling;
   fill(hud, h("div", { class: "ie-hudbox" },
-    b.batch ? h("div", { class: "ie-hudb" }, T("Bild {0} von {1}", b.batch.i, b.batch.n)) : null,
-    h("div", { class: "ie-hudt" }, h("span", { class: "spin" }), stage),
-    h("div", { class: "ie-bars" }, "[", h("b", {}, "█".repeat(on)), "░".repeat(n - on), "] ", pct + " %"),
-    h("div", { class: "ie-hudm" }, b.eta != null ? T("noch ca. {0} s", Math.max(1, Math.round(b.eta))) : "", " ",
-      h("button", { class: "btn sm", onclick: () => { b.cancel = true; if (IE.batchRun) IE.batchRun.cancel = true; } }, icon("close", 14), T("Abbrechen")))));
+    h("div", { class: "ie-hudt" }, h("span", { class: "spin" }), h("span", { class: "grow" }, (b.batch ? T("Bild {0} von {1}", b.batch.i, b.batch.n) + " · " : "") + stage)),
+    h("div", { class: "ie-pbar", role: "progressbar", "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100 }, h("i", { style: `width:${pct}%` })),
+    h("div", { class: "ie-hudm" }, h("b", {}, pct + " %"), b.eta != null ? h("span", {}, T("noch ca. {0} s", Math.max(1, Math.round(b.eta)))) : null, h("span", { class: "grow" }),
+      h("button", { class: "btn sm", onclick: ieCancel }, icon("close", 14), T("Abbrechen")))));
 }
 function ieBtn(ic, title, fn, opts = {}) {
   return h("button", { class: "btn tb icon" + (opts.on ? " on" : ""), title, "aria-label": title, disabled: opts.disabled, onclick: fn, ...(opts.attrs || {}) }, icon(ic, opts.size || 20), opts.label ? h("span", { class: "lbl" }, opts.label) : null);
 }
+function ieHintShow() { if (!IE.hint) return; IE.hint.classList.remove("show"); void IE.hint.offsetWidth; IE.hint.classList.add("show"); }
 function ieSetTool(id) {
-  IE.tool = id; IE.cmp = false;
+  IE.tool = id; IE.cmp = false; ieHintShow();
   if (id === "crop" && !IE.crop && IE.has) ieCropInit();
   ieRefresh(); ieRender();
 }
@@ -983,6 +999,7 @@ function ieRefresh(light) {
   IE.cv.style.cursor = IE.tool === "hand" ? "grab" : "crosshair";
   IE.hint.textContent = IE.has ? T(IE_HINT[IE.tool]) : "";
   IE.hint.hidden = !IE.has;
+  IE.body.classList.toggle("noside", IE.sideHidden && !ieIsPhone());
   if (IE.title) IE.title.textContent = IE.ctx && IE.ctx.title ? IE.ctx.title : T("Bildbearbeitung");
   const tools = IE_TOOLS.map(([id, ic, label, key]) => h("button", { class: "ie-tool" + (IE.tool === id ? " on" : ""), disabled: off, title: T(label) + " (" + key + ")", "aria-label": T(label), "aria-pressed": IE.tool === id,
     onclick: () => ieSetTool(id) }, icon(ic, 20), h("span", {}, T(label))));
@@ -996,7 +1013,8 @@ function ieRefresh(light) {
     ieBtn("fit", T("Ganzes Bild anzeigen (0)"), () => { ieFit(); ieRender(); ieUpdateZoomLabel(); }, { disabled: !IE.has }),
     h("span", { class: "vsep" }),
     ieBtn("compare", T("Vorher/Nachher vergleichen (V)"), () => { IE.cmp = !IE.cmp; ieRefresh(); ieRender(); }, { disabled: off || !IE.edited, on: IE.cmp }),
-    ieBtn("folder", T("Weitere Bilder oder ZIP laden"), iePick, { disabled: !!IE.busy })));
+    ieBtn("folder", T("Weitere Bilder oder ZIP laden"), iePick, { disabled: !!IE.busy }),
+    ieBtn("panel", T("Seitenleiste ein-/ausblenden (Tab)"), ieToggleSide, { on: !IE.sideHidden, attrs: { class: "btn tb icon ie-sidebtn" + (!IE.sideHidden ? " on" : "") } })));
   fill(IE.strip, IE.docs.length > 1 || (IE.docs.length && IE.mode === "page") ? [
     ...IE.docs.map((d, i) => h("div", { class: "ie-doc" + (i === IE.cur ? " on" : "") + (d.status ? " " + d.status : ""), title: d.name },
       h("button", { class: "ie-dthumb", "aria-label": d.name, onclick: () => ieSwitch(i) }, d.thumb || i === IE.cur && IE.base ? h("img", { alt: "", src: d.thumb || ieThumb() }) : null),
@@ -1007,6 +1025,12 @@ function ieRefresh(light) {
   IE.strip.hidden = !IE.docs.length || (IE.docs.length === 1 && IE.mode !== "page");
   fill(IE.side, ieSide(off));
   ieHud(); ieUpdateZoomLabel();
+}
+const ieIsPhone = () => matchMedia("(max-width:860px)").matches;
+function ieToggleSide() { IE.sideHidden = !IE.sideHidden; lsSet("p5ieSide", IE.sideHidden ? "0" : "1"); ieRefresh(); setTimeout(() => { ieSize(); if (IE.fitMode) ieFit(); ieRender(); }, 30); }
+function ieCancel() { if (IE.busy) { IE.busy.cancel = true; if (IE.batchRun) IE.batchRun.cancel = true; } }
+function ieSec(name, title, kids) {
+  return h("details", { class: "ie-sec", open: IE.sec[name] !== false, ontoggle: e => { IE.sec[name] = e.target.open; lsSet("p5ieSec", JSON.stringify(IE.sec)); } }, h("summary", { class: "ie-h" }, title), h("div", { class: "ie-secb" }, ...kids));
 }
 function ieField(label, ...kids) { return h("div", { class: "ie-f" }, h("label", {}, label), ...kids); }
 /** A slider row like in the poster builder: label, slider, number field and a "Default" button (dimmed while the value is the default). */
@@ -1041,21 +1065,21 @@ function ieModelRow(id, label, off) {
         st !== "missing" ? h("button", { class: "btn sm ghost", title: T("Prüft die Datei mit ihrer Prüfsumme"), onclick: () => ieVerify(id) }, T("Prüfen")) : null));
 }
 function ieSide(off) {
-  const sel = ["rect", "ellipse", "lasso", "mbrush", "wand"].includes(IE.tool), brush = IE.tool === "mbrush" || IE.tool === "paint", out = [];
+  const sel = ["rect", "ellipse", "lasso", "mbrush", "wand"].includes(IE.tool), brush = IE.tool === "mbrush" || IE.tool === "paint", top = [], gT = [], gR = [], gM = [];
   const ctx = IE.ctx;
-  if (ctx && ctx.onSave) out.push(h("button", { class: "btn primary ie-go ie-save", disabled: off, onclick: ieReview, title: T("Vorher und Nachher ansehen, dann speichern") }, icon("check", 18), ctx.saveLabel || T("Prüfen & speichern")));
-  if (sel && IE.tool !== "wand" && IE.tool !== "mbrush") out.push(ieSnapChk(off));
-  if (sel) out.push(h("div", { class: "ie-seg", role: "group" },
+  if (ctx && ctx.onSave) top.push(h("button", { class: "btn primary ie-go ie-save", disabled: off, onclick: ieReview, title: T("Vorher und Nachher ansehen, dann speichern") }, icon("check", 18), ctx.saveLabel || T("Prüfen & speichern")));
+  if (sel && IE.tool !== "wand" && IE.tool !== "mbrush") gT.push(ieSnapChk(off));
+  if (sel) gT.push(h("div", { class: "ie-seg", role: "group" },
     h("button", { class: !IE.sub ? "on" : "", disabled: off, onclick: () => { IE.sub = false; ieRefresh(); } }, "+ " + T("Hinzufügen")),
     h("button", { class: IE.sub ? "on" : "", disabled: off, onclick: () => { IE.sub = true; ieRefresh(); } }, "− " + T("Abziehen"))));
-  if (IE.tool === "wand") out.push(ieSlider(T("Toleranz"), "tol", 4, 90, "", () => lsSet("p5ieTol", IE.tol), off, 28),
+  if (IE.tool === "wand") gT.push(ieSlider(T("Toleranz"), "tol", 4, 90, "", () => lsSet("p5ieTol", IE.tol), off, 28),
     ieCheck(T("Nur zusammenhängende Fläche"), () => IE.contig, v => { IE.contig = v; lsSet("p5ieContig", v ? "1" : "0"); }, off, T("Aus: alle Stellen im Bild mit ähnlicher Farbe")));
-  if (brush) out.push(ieSlider(T("Pinselgröße"), "size", 2, Math.max(60, Math.round(Math.max(IE.w, IE.h) / 6)), " px", ieRender, off, ieDefSize()));
-  if (IE.tool === "paint" || IE.tool === "pick") out.push(ieField(T("Farbe"), h("div", { class: "row" },
+  if (brush) gT.push(ieSlider(T("Pinselgröße"), "size", 2, Math.max(60, Math.round(Math.max(IE.w, IE.h) / 6)), " px", ieRender, off, ieDefSize()));
+  if (IE.tool === "paint" || IE.tool === "pick") gT.push(ieField(T("Farbe"), h("div", { class: "row" },
     h("input", { type: "color", class: "ie-col", value: IE.color, disabled: off, "aria-label": T("Farbe"), oninput: e => { IE.color = e.target.value; } }),
     ieBtn("pick", T("Pipette"), () => ieSetTool("pick"), { disabled: off, size: 18 }),
     ...["#000000", "#ffffff"].map(c => h("button", { class: "ie-sw", style: `background:${c}`, "aria-label": c, title: c, disabled: off, onclick: () => { IE.color = c; ieRefresh(); } })))));
-  if (IE.tool === "crop") out.push(h("h3", { class: "ie-h" }, T("Zuschneiden")),
+  if (IE.tool === "crop") gT.push(h("h3", { class: "ie-h" }, T("Zuschneiden")),
     h("div", { class: "ie-ratios" }, IE_RATIOS.map(([id, lab]) => h("button", { class: "btn sm" + (IE.ratio === id ? " on" : ""), disabled: off, onclick: () => { IE.ratio = id; lsSet("p5ieRatio", id); ieCropInit(); ieRefresh(); ieRender(); } }, id === "free" ? T(lab) : lab))),
     ieField(T("Ausgabegröße"), h("select", { disabled: off, "aria-label": T("Ausgabegröße"), onchange: e => { IE.outW = +e.target.value; lsSet("p5ieOutW", IE.outW); ieRender(); } },
       [[0, T("Original-Pixel")], [1000, T("1000 px breit (Plex-Poster 1000 × 1500)")], [1500, T("1500 px breit")], [2000, T("2000 px breit")], [3000, T("3000 px breit")]].map(([v, lab]) => h("option", { value: v, selected: IE.outW === v }, lab)))),
@@ -1064,7 +1088,7 @@ function ieSide(off) {
       h("button", { class: "btn primary grow", disabled: off, onclick: () => ieCropApply(), style: "justify-content:center" }, icon("crop", 16), T("Anwenden")),
       h("button", { class: "btn", disabled: off, onclick: () => { ieCropInit(); ieRefresh(); ieRender(); } }, T("Zurücksetzen"))));
   const det = IE.engines && IE.engines.detector, nOn = ieOnBlocks().length, nOff = IE.blocks.length - nOn, hasSel = ieHasSel();
-  out.push(h("h3", { class: "ie-h" }, T("Entfernen")),
+  gR.push(h("h3", { class: "ie-h" }, T("Entfernen")),
     det && det.ready ? h("button", { class: "btn sm ie-auto", disabled: off, onclick: () => ieRunDetect(), title: T("Findet Schrift im Bild und markiert sie – tippe danach auf eine Stelle, um sie wieder abzuwählen") }, icon("search", 15), T("Text automatisch erkennen")) : null,
     IE.blocks.length ? h("div", { class: "ie-blocks" }, h("span", {}, TP(IE.blocks.length, "{0} Textstelle", "{0} Textstellen") + (nOff ? " · " + T("{0} abgewählt", nOff) : "")),
       h("button", { class: "btn sm ghost", disabled: off, onclick: () => { ieSelPush(); IE.blocks.forEach(b => { b.on = false; }); ieRefresh(); ieRender(); } }, T("Alle abwählen")),
@@ -1072,18 +1096,19 @@ function ieSide(off) {
     IE.blocks.length ? ieSlider(T("Textrahmen größer/kleiner"), "pad", -30, 60, " %", () => { lsSet("p5iePad", IE.pad); ieRender(); }, off, 0, T("Vergrößert oder verkleinert die Rahmen um erkannte Schrift gleichmäßig – hilft bei Punkten über Buchstaben, verspielten Schriften oder zu großzügigen Rahmen")) : null,
     ieSlider(T("Weicher Rand beim Füllen"), "grow", 0, 30, " px", () => lsSet("p5ieGrow", IE.grow), off, 8, T("Weitet die Auswahl unsichtbar aus, damit Schatten und weiche Kanten mit verschwinden")),
     ieCheck(T("Korn angleichen"), () => IE.grain, v => { IE.grain = v; lsSet("p5ieGrain", v ? "1" : "0"); }, off, T("Fügt das Filmkorn der Umgebung wieder in die gefüllte Stelle ein, damit sie nicht zu glatt wirkt")),
-    h("button", { class: "btn primary ie-go ie-rm", disabled: off || !hasSel, onclick: () => ieRunRemove(), title: T("Auswahl entfernen und aus der Umgebung füllen (Enter)") }, icon("wand", 18), T("Entfernen")),
+    IE.busy ? h("button", { class: "btn danger ie-go ie-rm", onclick: ieCancel }, icon("close", 18), T("Abbrechen"))
+      : h("button", { class: "btn primary ie-go ie-rm", disabled: off || !hasSel, onclick: () => ieRunRemove(), title: T("Auswahl entfernen und aus der Umgebung füllen (Enter)") }, icon("wand", 18), T("Entfernen")),
     h("div", { class: "row wrap ie-sub" },
       h("button", { class: "btn sm", disabled: off || !hasSel, onclick: ieFillColor, title: T("Die Auswahl mit der gewählten Farbe ausfüllen – praktisch bei einfarbigem Hintergrund") }, icon("bucket", 14), T("Mit Farbe füllen")),
       h("button", { class: "btn sm", disabled: off || !hasSel, onclick: ieClearMask }, icon("close", 14), T("Auswahl aufheben")),
       IE.docs.length > 1 ? h("button", { class: "btn sm", disabled: off || !hasSel, onclick: () => ieTransferSel(), title: T("Legt diese Markierung an derselben relativen Stelle auf alle anderen Bilder – für Poster mit gleichem Text an gleicher Stelle") }, icon("copy", 14), T("Auf alle Bilder übertragen")) : null));
-  if (IE.docs.length > 1) out.push(h("h3", { class: "ie-h" }, T("Stapel")),
+  if (IE.docs.length > 1) gM.push(ieSec("stack", T("Stapel"), [
     h("p", { class: "hint", style: "margin:0" }, T("Wendet Schritte auf alle {0} Bilder an. Danach prüfst du jedes einzeln.", IE.docs.length)),
     ieHasSel() ? ieCheck(T("Markierung dieses Bildes auf alle übertragen und entfernen"), () => IE.batchOpt.sel, v => { IE.batchOpt.sel = v; }, off, T("Die Stelle, die du hier markiert hast, wird bei allen Bildern an derselben relativen Position entfernt")) : null,
     ieCheck(T("Zuschneiden (Format aus „Zuschneiden“)"), () => IE.batchOpt.crop, v => { IE.batchOpt.crop = v; }, off),
     ieCheck(T("Text erkennen und entfernen"), () => IE.batchOpt.text, v => { IE.batchOpt.text = v; }, off),
-    h("button", { class: "btn ie-go", disabled: off, onclick: ieBatch }, icon("wand", 18), T("Auf alle Bilder anwenden")));
-  out.push(h("h3", { class: "ie-h" }, T("Exportieren")),
+    h("button", { class: "btn ie-go", disabled: off, onclick: ieBatch }, icon("wand", 18), T("Auf alle Bilder anwenden"))]));
+  gM.push(ieSec("export", T("Exportieren"), [
     h("div", { class: "row wrap" },
       h("select", { disabled: off, "aria-label": T("Format"), onchange: e => { IE.fmt = e.target.value; ieRefresh(); } }, h("option", { value: "png", selected: IE.fmt === "png" }, "PNG"), h("option", { value: "jpg", selected: IE.fmt === "jpg" }, "JPG")),
       h("span", { class: "grow" })),
@@ -1092,12 +1117,19 @@ function ieSide(off) {
     !(IE.ctx && IE.ctx.noBuilder) && IE.docs.length > 1 ? h("button", { class: "btn ie-go", disabled: off, onclick: () => ieSend(true), title: T("Alle Bilder den Staffeln eines Titels zuordnen und im Builder als Hintergründe setzen") }, icon("build", 18), T("Alle an Builder senden")) : null,
     h("button", { class: "btn ie-go", disabled: off, onclick: () => ieExport(false) }, icon("download", 18), T("Auf diesem Gerät speichern")),
     IE.docs.length > 1 ? h("button", { class: "btn ie-go", disabled: off, onclick: () => ieExport(true) }, icon("download", 18), T("Alle als ZIP speichern")) : null,
-    h("p", { class: "hint" }, IE.has ? T("{0} × {1} px", IE.w, IE.h) : ""),
+    h("p", { class: "hint" }, IE.has ? T("{0} × {1} px", IE.w, IE.h) : "")]),
     h("details", { class: "ie-more" }, h("summary", {}, T("Modelle & Animation")),
       ieModelRow("lama", "LaMa", off), ieModelRow("detect", T("Texterkennung"), off),
       ieField(T("Animation beim Entfernen"), h("select", { "aria-label": T("Animation beim Entfernen"), onchange: e => { IE.anim = e.target.value; lsSet("p5ieAnim", IE.anim); } },
         [["dissolve", T("Auflösen")], ["contour", T("Kontur")], ["off", T("Aus")]].map(([v, lab]) => h("option", { value: v, selected: IE.anim === v }, lab))))));
-  return out;
+  if (!ieIsPhone()) return [IE.hud, ...top, ...gT, ...gR, ...gM];
+  const tabs = [["tool", T("Werkzeug")], ["remove", T("Entfernen")], ["more", T("Mehr")]];
+  const head = h("div", { class: "ie-sheethead" }, IE.hud, ...top,
+    h("div", { class: "ie-tabs", role: "tablist" }, tabs.map(([id, lab]) => h("button", { class: "ie-tab" + (IE.tab === id && !IE.sheetMin ? " on" : ""), role: "tab", "aria-selected": IE.tab === id, onclick: () => { IE.tab = id; IE.sheetMin = false; ieRefresh(); } }, lab)),
+      hasSel && IE.tab !== "remove" && !IE.busy ? h("button", { class: "btn sm primary", onclick: () => ieRunRemove() }, icon("wand", 14), T("Entfernen")) : null,
+      h("button", { class: "btn sm ghost", "aria-label": T("Bedienfeld ein-/ausklappen"), onclick: () => { IE.sheetMin = !IE.sheetMin; ieRefresh(); setTimeout(() => { ieSize(); if (IE.fitMode) ieFit(); ieRender(); }, 30); } }, icon("chev", 16))));
+  IE.side.classList.toggle("min", IE.sheetMin);
+  return [head, IE.sheetMin ? null : h("div", { class: "ie-sheetbody" }, ...({ tool: gT, remove: gR, more: gM })[IE.tab])];
 }
 
 /* --------------------------------------------------------------- shortcuts --- */
@@ -1115,7 +1147,8 @@ document.addEventListener("keydown", e => {
   if (mod && k === "y") { e.preventDefault(); ieRedo(); return; }
   if (mod || e.altKey) return;
   if (e.key === " " && IE.has) { IE.space = true; IE.cv.classList.add("grab"); e.preventDefault(); return; }
-  if (e.key === "Escape") { e.preventDefault(); if (IE.busy) { IE.busy.cancel = true; if (IE.batchRun) IE.batchRun.cancel = true; } else if (document.querySelector(".ie-review")) document.querySelector(".ie-review").remove(); else if (IE.cmp) { IE.cmp = false; ieRefresh(); ieRender(); } else if (ieHasSel()) ieClearMask(); else if (IE.mode === "overlay") ieClose(); return; }
+  if (e.key === "Escape") { e.preventDefault(); if (IE.busy) ieCancel(); else if (document.querySelector(".ie-review")) document.querySelector(".ie-review").remove(); else if (IE.cmp) { IE.cmp = false; ieRefresh(); ieRender(); } else if (ieHasSel()) ieClearMask(); else if (IE.mode === "overlay") ieClose(); return; }
+  if (e.key === "Tab" && !ieIsPhone() && (t === document.body || t === IE.cv)) { e.preventDefault(); ieToggleSide(); return; }
   if (!IE.has) return;
   const tool = IE_TOOLS.find(x => x[3].toLowerCase() === k);
   if (tool && !IE.busy) ieSetTool(tool[0]);

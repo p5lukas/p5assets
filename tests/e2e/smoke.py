@@ -152,6 +152,8 @@ def browse(url: str, problems: list[str]) -> None:
                 page.set_input_files("#picker", {"name": "t.png", "mimeType": "image/png", "buffer": mock_servers.jpg("Editor", (600, 900))})
                 page.wait_for_selector(".ie-empty", state="hidden")
                 overflow("editor")
+                if page.evaluate("document.documentElement.scrollHeight - innerHeight") > 2:
+                    problems.append(f"{tag} editor: the page scrolls ({page.evaluate('document.documentElement.scrollHeight - innerHeight')} px too tall)")
                 geo = page.evaluate("(() => { const r = IE.cv.getBoundingClientRect(); return [r.x, r.y, IE.view.x, IE.view.y, IE.view.z]; })()")
 
                 def px(ix: float, iy: float, g=geo) -> tuple[float, float]:
@@ -200,7 +202,8 @@ def browse(url: str, problems: list[str]) -> None:
                     problems.append(f"{tag} editor: the crop frame did not snap to the image border ({snapped})")
                 page.evaluate("IE.ratio = '1:1'")
                 page.evaluate("IE.blocks = [{ pts: [[50, 50], [200, 50], [200, 100], [50, 100]], on: true }]; IE.tool = 'rect'; ieRefresh(); ieRender()")
-                gx, gy = px(120, 75)
+                geo = page.evaluate("(() => { const r = IE.cv.getBoundingClientRect(); return [r.x, r.y, IE.view.x, IE.view.y, IE.view.z]; })()")
+                gx, gy = px(120, 75, geo)
                 page.mouse.click(gx, gy)
                 if page.evaluate("IE.blocks[0].on") is not False:
                     problems.append(f"{tag} editor: a tap did not deselect the text block")
