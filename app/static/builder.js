@@ -348,10 +348,18 @@ function makeBuilder(opts) {
   const bgEdit = (key) => {
     const bg = P[key].bg;
     if (!bg) { toast(T("Wähle zuerst ein Hintergrundbild."), "bad"); return; }
-    const s = slots.find(x => x.key === key);
-    imgEditOpen({ src: bg.file || proxied(bg.url), name: bg.name || titleOf(key) || "bild", title: `${titleOf(key) || it.title} – ${T("Hintergrund")}`, saveLabel: T("Als Hintergrund übernehmen"),
-      onSave: async (blob, filename) => { const f = new File([blob], filename, { type: blob.type }), u = URL.createObjectURL(f); await setBg(key, { url: u, preview: u, name: filename, file: f, source: bg.source }, P[key].fit); } });
-    void s;
+    return imgEditOpen(bgEditOpts(key, bg));
+  };
+  const bgEditOpts = (key, bg) => ({ src: bg.file || proxied(bg.url), name: bg.name || titleOf(key) || "bild", title: `${titleOf(key) || it.title} – ${T("Hintergrund")}`, saveLabel: T("Als Hintergrund übernehmen"), noBuilder: true,
+    onSave: async (blob, filename) => { const f = new File([blob], filename, { type: blob.type }), u = URL.createObjectURL(f); await setBg(key, { url: u, preview: u, name: filename, file: f, source: bg.source }, P[key].fit); } });
+  /** Series: all backgrounds that exist go into the editor as one stack (tiles without a background are left out); each result returns to its own tile. */
+  const bgEditAll = async () => {
+    const keys = slots.filter(s => P[s.key].bg).map(s => s.key);
+    if (!keys.length) { toast(T("Wähle zuerst ein Hintergrundbild."), "bad"); return; }
+    const skipped = slots.length - keys.length;
+    if (skipped) toast(TP(skipped, "{0} Staffel ohne Hintergrund ausgelassen", "{0} Staffeln ohne Hintergrund ausgelassen"));
+    for (const k of keys) await imgEditOpen(bgEditOpts(k, P[k].bg));
+    if (typeof ieSwitch === "function" && IE.open && IE.docs.length > 1) ieSwitch(0);
   };
   // A set (ZIP, folder, several pictures): the review dialog assigns the files to the tiles; they become the backgrounds, nothing is saved yet
   const tileOfRow = r => col ? (r.collection_id ? "__col" : r.item_id) : r.slot;
@@ -890,7 +898,8 @@ function makeBuilder(opts) {
         h("button", { class: "btn sm ghost", type: "button", title: T("Vorlagen aus einer Datei laden"), onclick: importPresets }, T("Importieren …")),
         h("span", { class: "spacer" }), h("button", { class: "btn sm ghost", type: "button", title: T("Alle Einstellungen auf Standard, Hintergründe und Logo bleiben"), onclick: resetAll }, T("Alles zurücksetzen")))),
     h("div", { class: "row wrap bfoot" }, saveBtn, opts.onCancel ? h("button", { class: "btn", type: "button", onclick: opts.onCancel }, T("Abbrechen")) : null, status));
-  root.append(grid, controls);
+  const editAllBtn = multi && !col ? h("button", { class: "btn sm", type: "button", title: T("Alle vorhandenen Hintergründe als Stapel in den Bildeditor schicken"), onclick: bgEditAll }, icon("brush", 15), T("Alle bearbeiten")) : null;
+  root.append(...(editAllBtn ? [h("div", { class: "row", style: "margin:0 0 8px" }, editAllBtn)] : []), grid, controls);
   if (slots.length > 1) makeDropTarget(root, setFromFiles, T("Loslassen: Set den Kacheln zuordnen"));
 
   (async () => {

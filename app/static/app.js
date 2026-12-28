@@ -890,7 +890,7 @@ function dashboard(opts) {
     h("main", {}, h("div", { id: "hero" }, h("div", { id: "status", class: "statusline", hidden: true }), h("div", { id: "upnext", class: "upnext", hidden: true })), h("div", { id: "tabrow", class: "tabrow" }, h("div", { id: "chips" }), h("div", { id: "srcslot", style: "display:contents" }), h("div", { class: "search" }, icon("search", 16), qInput, clearBtn(qInput))), h("div", { id: "az", class: "azbar" }), h("div", { id: "grid" }), h("div", { id: "az2", class: "azbar" })),
   );
   updateHero();
-  if (keep) { paintAlert(); renderChips(); renderGrid(); return; }
+  if (keep) { paintAlert(); renderChips(); renderGrid(); renderUpcoming(); return; }
   S.dimTries = 0; loadUpcoming();
   checkAlerts();
   if (!S.newsChecked) { S.newsChecked = true; setTimeout(checkNews, 1500); }

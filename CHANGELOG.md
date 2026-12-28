@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.5 – 2027-01-02
+
+**New**
+- **Series builder – “Edit all”:** a brush button above the tiles sends all existing backgrounds to the image editor as one stack (tiles without a background are left out). Mark the text once, copy it to all images or detect it everywhere; each result goes back to its own tile as the background (nothing is saved until you save in the builder).
+
+**Fixed**
+- Switching the language on the start page made the “Coming soon” strip at the top disappear until the page was reloaded. It is now redrawn in the new language.
+
 ## 0.12.4 – 2026-12-31
 
 **New – image editor**

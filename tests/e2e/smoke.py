@@ -125,6 +125,12 @@ def browse(url: str, problems: list[str]) -> None:
                 overflow("dashboard")
                 if not page.locator(".upslide").count():
                     problems.append(f"{tag} 'Coming soon' strip is empty")
+                page.evaluate("setLang(LANG === 'en' ? 'de' : 'en')")
+                page.wait_for_timeout(1500)
+                if not page.locator(".upslide").count():
+                    problems.append(f"{tag} 'Coming soon' strip vanished after a language switch")
+                page.evaluate("setLang(LANG === 'en' ? 'de' : 'en')")
+                page.wait_for_timeout(1500)
                 if not page.locator("#scanago").count():
                     problems.append(f"{tag} scan time missing in the header")
                 # statistics, diagnosis, logs: open, look, Esc back
