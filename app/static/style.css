@@ -1013,17 +1013,16 @@ html.ie-lock #foot{display:none}
 .ie-sendrow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
 .ie-sendres{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 
-/* ---- 0.12.6: simple view on the phone (detect text, paint, remove) ---- */
-main.ie.simple .ie-bar,main.ie.simple .ie-docs{display:none}
-.ie-sbar{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-.ie-sbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;padding:6px 2px;background:transparent;border:1px solid var(--line);border-radius:var(--r);color:var(--muted);font-size:11px}
+/* ---- 0.12.6/0.12.7: simple view on the phone (detect text, paint, erase, remove) ---- */
+main.ie.simple .ie-docs{display:none}
+main.ie.simple .ie-bar{flex-wrap:nowrap;gap:8px}
+.ie-sbar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.ie-sbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:60px;padding:6px 2px;background:transparent;border:1px solid var(--line);border-radius:var(--r);color:var(--muted);font-size:12px}
 .ie-sbtn:disabled{opacity:.4}
 .ie-sbtn.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
 .ie-sbtn.ie-sgo{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700;box-shadow:0 0 16px var(--glow)}
 .ie-sbtn.ie-sgo:disabled{background:transparent;color:var(--muted);border-color:var(--line);box-shadow:none}
-.ie-shead{display:flex;gap:10px;align-items:center}
-.ie-ssize{flex:1;display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);min-width:0}
-.ie-ssize input{flex:1;min-width:0;accent-color:var(--accent);height:32px}
+.ie-ssize{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);min-width:0}
+.ie-ssize input{flex:1;min-width:0;accent-color:var(--accent);height:36px}
 .ie-count{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--muted);white-space:nowrap}
-.ie-sfoot{display:flex;gap:8px;align-items:center}
 @media (max-width:860px){main.ie.simple .ie-side{max-height:none;overflow:visible;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}}

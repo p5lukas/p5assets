@@ -30,7 +30,7 @@ Object.assign(ICONS, {
 const IE = {
   open: false, mode: "page", root: null, docs: [], cur: -1, has: false,
   w: 0, h: 0, name: "bild", base: null, orig: null, mask: null, maskBox: null, undo: [], redo: [], view: { z: 1, x: 0, y: 0 }, fitMode: true, blocks: [], ctx: null, srcType: "png", edited: false, crop: null, status: "",
-  tool: "rect", sub: false, size: 40, color: "#000000", grow: +(lsGet("p5ieGrow") || 8), snap: lsGet("p5ieSnap") !== "0", tab: "tool", simplePref: lsGet("p5ieSimple") !== "0", sheetMin: false, sideHidden: lsGet("p5ieSide") === "0", sec: (() => { try { return JSON.parse(lsGet("p5ieSec") || "{}"); } catch { return {}; } })(), perf: 1, guides: null, edgeCache: null, grain: lsGet("p5ieGrain") !== "0", anim: lsGet("p5ieAnim") || "dissolve",
+  tool: "rect", sub: false, size: 40, color: "#000000", grow: +(lsGet("p5ieGrow") || 8), snap: lsGet("p5ieSnap") !== "0", tab: "tool", sheetMin: false, sideHidden: lsGet("p5ieSide") === "0", sec: (() => { try { return JSON.parse(lsGet("p5ieSec") || "{}"); } catch { return {}; } })(), perf: 1, guides: null, edgeCache: null, grain: lsGet("p5ieGrain") !== "0", anim: lsGet("p5ieAnim") || "dissolve",
   tol: +(lsGet("p5ieTol") || 28), pad: +(lsGet("p5iePad") || 0), contig: lsGet("p5ieContig") !== "0", ratio: lsGet("p5ieRatio") || "2:3", outW: +(lsGet("p5ieOutW") || 0),
   engines: null, busy: null, dl: {}, cmp: false, cmpX: 0.5, shape: null, cursor: null, reveal: null, fx: null, space: false, fmt: "png", quality: 90, hover: -1,
   cv: null, ptrs: new Map(), gesture: null, drag: null, raf: 0, ro: null, batchOpt: { crop: true, text: true, sel: false },
@@ -203,6 +203,7 @@ async function ieAddBlob(blob, name, ctx, type) {
     blocks: [], ctx: ctx || null, srcType: type || (/jpe?g/i.test(blob.type) ? "jpeg" : "png"), edited: false, crop: null, status: "", thumb: "" };
   ieStash();
   IE.docs.push(doc); IE.cur = IE.docs.length - 1; ieLoadDoc(doc);
+  if (IE.docs.length === 2 && ieSimple() && !IE.warned) { IE.warned = true; toast(T("Am Handy bearbeitest du die Bilder einzeln – mit ‹ › wechselst du. Für den ganzen Stapel nimm Tablet oder Computer.")); }
   if (!IE.size || IE.docs.length === 1) IE.size = Math.max(4, Math.round(Math.min(w, h2) * 0.02));
   ieSize(); ieFit(); ieStash(); ieRefresh(); ieRender();
   return true;
@@ -481,7 +482,7 @@ function ieEdgeDist(pts, x, y) {
 }
 /** Index of the detected text block at this image point (a generous hit area, small lettering is hard to hit), or -1. */
 function ieBlockAt(ix, iy) {
-  const tol = 12 / IE.view.z;
+  const tol = (ieSimple() ? 20 : 12) / IE.view.z;                   // a thumb is wider than a mouse pointer
   let best = -1, bd = 1e9;
   IE.blocks.forEach((b, i) => { const q = ieBlockPts(b), d = ieInPoly(q, ix, iy) ? 0 : ieEdgeDist(q, ix, iy); if (d <= tol && d < bd) { bd = d; best = i; } });
   return best;
@@ -507,7 +508,11 @@ function ieDown(e) {
   }
   if (t === "rect" || t === "ellipse") { IE.drag = { sel: true, cand: ieBlockAt(ix, iy), sx: e.clientX, sy: e.clientY }; IE.shape = { t, x0: ix, y0: iy, x1: ix, y1: iy, sub }; }
   else if (t === "lasso") { IE.drag = { sel: true, cand: ieBlockAt(ix, iy), sx: e.clientX, sy: e.clientY }; IE.shape = { t, pts: [[ix, iy]], sub }; }
-  else if (t === "mbrush") { ieSelPush(); IE.drag = { stroke: true, sub, last: [ix, iy] }; ieStroke(IE.mask, [ix, iy], [ix, iy], sub ? null : "#00ff5a", sub); ieMaskGrow(ix, iy, IE.size / 2 + 2, sub); }
+  else if (t === "mbrush") {
+    const cand = IE.blocks.length ? ieBlockAt(ix, iy) : -1;
+    if (cand >= 0) { IE.drag = { stroke: true, pending: true, cand, sub, last: [ix, iy], sx: e.clientX, sy: e.clientY }; }        // on a text block: a tap switches the block, only a drag paints
+    else { ieSelPush(); IE.drag = { stroke: true, sub, last: [ix, iy] }; ieStroke(IE.mask, [ix, iy], [ix, iy], sub ? null : "#00ff5a", sub); ieMaskGrow(ix, iy, IE.size / 2 + 2, sub); }
+  }
   else if (t === "paint") {
     const snap = ieCanvas(IE.w, IE.h); snap.getContext("2d").drawImage(IE.base, 0, 0);
     IE.drag = { stroke: true, paint: true, last: [ix, iy], undoSnap: snap, box: { x0: ix, y0: iy, x1: ix, y1: iy } };
@@ -544,6 +549,10 @@ function ieMove(e) {
     if (s.t === "lasso") { const l = s.pts[s.pts.length - 1]; if (Math.hypot(ix - l[0], iy - l[1]) * IE.view.z > 2) s.pts.push([ix, iy]); }
     else { s.x1 = ix; s.y1 = iy; if (e.shiftKey) { const m = Math.max(Math.abs(s.x1 - s.x0), Math.abs(s.y1 - s.y0)); s.x1 = s.x0 + Math.sign(s.x1 - s.x0 || 1) * m; s.y1 = s.y0 + Math.sign(s.y1 - s.y0 || 1) * m; } }
   } else if (dr.stroke) {
+    if (dr.pending) {
+      if (Math.hypot(e.clientX - dr.sx, e.clientY - dr.sy) < 6) return;
+      dr.pending = false; ieSelPush(); ieStroke(IE.mask, dr.last, dr.last, dr.sub ? null : "#00ff5a", dr.sub); ieMaskGrow(dr.last[0], dr.last[1], IE.size / 2 + 2, dr.sub);
+    }
     const c = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
     for (const ev of (c.length ? c : [e])) {
       const q = ieToImg(ev.clientX, ev.clientY);
@@ -563,6 +572,7 @@ function ieUp(e) {
     if (dr.cand != null && dr.cand >= 0 && Math.hypot(e.clientX - dr.sx, e.clientY - dr.sy) < 5) { IE.shape = null; ieSelPush(); IE.blocks[dr.cand].on = !IE.blocks[dr.cand].on; }   // a tap on a text block switches it
     else ieCommitShape(IE.shape);
   }
+  if (dr.pending) { ieSelPush(); IE.blocks[dr.cand].on = !IE.blocks[dr.cand].on; }          // a tap on a text block (with the paint or eraser brush)
   if (dr.paint) ieStrokeEnd(dr);
   if (dr.stroke || dr.sel || dr.crop) ieRefresh(true);
   ieRender();
@@ -641,14 +651,17 @@ function ieWand(ix, iy, sub) {
 }
 
 /** The corners of a text block, grown evenly by the "text frame" slider (a share of the lettering height, so small and large lettering grow alike). */
+/** On a phone there is no slider for the text frames: they are a little more generous by default (dots over letters, playful fonts). */
+const iePadNow = () => ieSimple() ? Math.max(IE.pad, 10) : IE.pad;
 function ieBlockPts(b) {
-  if (!IE.pad) return b.pts;
-  if (b.gp === IE.pad) return b.gpts;
+  const pad = iePadNow();
+  if (!pad) return b.pts;
+  if (b.gp === pad) return b.gpts;
   const P = b.pts, cx = P.reduce((s, p) => s + p[0], 0) / 4, cy = P.reduce((s, p) => s + p[1], 0) / 4;
   const e0 = [P[1][0] - P[0][0], P[1][1] - P[0][1]], e1 = [P[2][0] - P[1][0], P[2][1] - P[1][1]], l0 = Math.hypot(...e0) || 1, l1 = Math.hypot(...e1) || 1;
-  const u = [e0[0] / l0, e0[1] / l0], v = [e1[0] / l1, e1[1] / l1], d = Math.min(l0, l1) * IE.pad / 100;
+  const u = [e0[0] / l0, e0[1] / l0], v = [e1[0] / l1, e1[1] / l1], d = Math.min(l0, l1) * pad / 100;
   b.gpts = P.map(p => { const su = Math.sign((p[0] - cx) * u[0] + (p[1] - cy) * u[1]) || 1, sv = Math.sign((p[0] - cx) * v[0] + (p[1] - cy) * v[1]) || 1; return [p[0] + d * (su * u[0] + sv * v[0]), p[1] + d * (su * u[1] + sv * v[1])]; });
-  b.gp = IE.pad; return b.gpts;
+  b.gp = pad; return b.gpts;
 }
 
 /* ------------------------------------------------------------ undo / redo --- */
@@ -739,6 +752,7 @@ async function ieRunRemove(o = {}) {
     iePushUndo({ x: x0, y: y0, before, after: ieGrab(IE.base, x0, y0, w, hh) });
     iefxRevealStart(IE.fx);
     IE.mask.getContext("2d").clearRect(0, 0, IE.w, IE.h); IE.maskBox = null; IE.blocks = [];
+    if (ieSimple()) ieHintShow();
     if (!o.silent) toast(T("Entfernt ✓ ({0} s)", ((performance.now() - t0) / 1000).toFixed(1)), "ok", { label: T("Rückgängig"), fn: async () => { ieUndo(); } });
     return true;
   } catch (err) {
@@ -1030,14 +1044,14 @@ function ieRefresh(light) {
   IE.empty.hidden = IE.has;
   IE.chip.hidden = off || !IE.undo.length || IE.undo[IE.undo.length - 1].kind !== "sel" || !ieHasSel();
   IE.cv.style.cursor = IE.tool === "hand" ? "grab" : "crosshair";
-  IE.hint.textContent = IE.has ? T(IE_HINT[IE.tool]) : "";
+  IE.hint.textContent = IE.has ? (ieSimple() ? T(IE.blocks.length ? "Tippe auf ein Textfeld, um es abzuwählen. Male, um mehr zu markieren." : "Male über das, was weg soll, oder tippe auf „Text“.") : T(IE_HINT[IE.tool])) : "";
   IE.hint.hidden = !IE.has;
   IE.body.classList.toggle("noside", IE.sideHidden && !ieIsPhone());
   IE.main.classList.toggle("simple", ieSimple());
   if (IE.title) IE.title.textContent = IE.ctx && IE.ctx.title ? IE.ctx.title : T("Bildbearbeitung");
   const tools = IE_TOOLS.map(([id, ic, label, key]) => h("button", { class: "ie-tool" + (IE.tool === id ? " on" : ""), disabled: off, title: T(label) + " (" + key + ")", "aria-label": T(label), "aria-pressed": IE.tool === id,
     onclick: () => ieSetTool(id) }, icon(ic, 20), h("span", {}, T(label))));
-  fill(IE.bar, h("div", { class: "ie-tools" }, tools), h("div", { class: "ie-acts" },
+  if (ieSimple()) fill(IE.bar, ieSimpleTop(off)); else fill(IE.bar, h("div", { class: "ie-tools" }, tools), h("div", { class: "ie-acts" },
     ieBtn("undo", T("Rückgängig") + " (Strg+Z)", ieUndo, { disabled: off || !IE.undo.length }),
     ieBtn("redo", T("Wiederholen") + " (Strg+Shift+Z)", ieRedo, { disabled: off || !IE.redo.length }),
     h("span", { class: "vsep" }),
@@ -1062,39 +1076,34 @@ function ieRefresh(light) {
 }
 const ieIsPhone = () => matchMedia("(max-width:860px)").matches;
 /** On a phone the editor starts in a reduced view (detect text, paint, remove) – like “Clean Up” in Apple Photos; everything else sits behind “Advanced”. */
-const ieSimple = () => matchMedia("(max-width:600px)").matches && IE.simplePref;
-function ieSetSimple(on) {
-  IE.simplePref = on; lsSet("p5ieSimple", on ? "1" : "0");
-  if (on) { IE.tool = "mbrush"; IE.sub = false; IE.cmp = false; }
-  ieRefresh(); ieRender(); setTimeout(() => { ieSize(); if (IE.fitMode) ieFit(); ieRender(); }, 30);
-}
+const ieSimple = () => matchMedia("(max-width:600px)").matches;
 function ieDone() {
   if (!IE.has || IE.busy) return;
   if (IE.ctx && IE.ctx.onSave) ieReview(); else ieExport(false);
 }
 function ieStep(d) { const n = IE.cur + d; if (n >= 0 && n < IE.docs.length) ieSwitch(n); }
-/** The reduced bottom bar of the phone view. */
+/** The top row of the phone view: undo, the picture counter and “Done”. */
+function ieSimpleTop(off) {
+  return [h("button", { class: "btn tb icon", "aria-label": T("Rückgängig"), title: T("Rückgängig"), disabled: off || !IE.undo.length, onclick: ieUndo }, icon("undo", 20)),
+    IE.docs.length > 1 ? h("div", { class: "ie-count" }, h("button", { class: "btn sm ghost", "aria-label": T("Voriges Bild"), disabled: off || IE.cur < 1, onclick: () => ieStep(-1) }, "‹"), h("span", {}, T("{0} von {1}", IE.cur + 1, IE.docs.length)), h("button", { class: "btn sm ghost", "aria-label": T("Nächstes Bild"), disabled: off || IE.cur >= IE.docs.length - 1, onclick: () => ieStep(1) }, "›")) : null,
+    h("span", { class: "grow" }),
+    h("button", { class: "btn primary", disabled: off, onclick: ieDone }, icon("check", 16), IE.ctx && IE.ctx.onSave ? (IE.ctx.saveLabel || T("Prüfen & speichern")) : T("Fertig"))];
+}
+/** The bottom bar of the phone view: detect text, paint, erase, remove – nothing else. */
 function ieSimpleSide(off) {
   const hasSel = ieHasSel(), det = IE.engines && IE.engines.detector, lama = IE.engines && IE.engines.engines.find(e => e.id === "lama");
-  const eraser = IE.tool === "mbrush" && IE.sub, paint = IE.tool === "mbrush" && !IE.sub;
+  const eraser = IE.tool === "mbrush" && IE.sub, paint = IE.tool === "mbrush" && !IE.sub, needModel = !!(IE.engines && lama && !lama.ready);
   const sb = (ic, label, fn, o = {}) => h("button", { class: "ie-sbtn" + (o.on ? " on" : "") + (o.cls ? " " + o.cls : ""), type: "button", disabled: o.disabled === undefined ? off : o.disabled, "aria-label": label, "aria-pressed": o.on === undefined ? null : !!o.on, onclick: fn }, icon(ic, 22), h("span", {}, label));
-  const needModel = IE.engines && lama && !lama.ready;
-  const head = h("div", { class: "ie-shead" },
-    IE.docs.length > 1 ? h("div", { class: "ie-count" }, h("button", { class: "btn sm ghost", "aria-label": T("Voriges Bild"), disabled: off || IE.cur < 1, onclick: () => ieStep(-1) }, "‹"), h("span", {}, T("{0} von {1}", IE.cur + 1, IE.docs.length)), h("button", { class: "btn sm ghost", "aria-label": T("Nächstes Bild"), disabled: off || IE.cur >= IE.docs.length - 1, onclick: () => ieStep(1) }, "›")) : null,
-    h("label", { class: "ie-ssize" }, h("span", {}, T("Pinselgröße")), h("input", { type: "range", min: 4, max: Math.max(60, Math.round(Math.max(IE.w, IE.h) / 6)), value: IE.size, disabled: off, "aria-label": T("Pinselgröße"), oninput: e => { IE.size = +e.target.value; ieRender(); } })));
+  const pick = sub => () => { const again = IE.tool === "mbrush" && IE.sub === sub; IE.tool = "mbrush"; IE.sub = sub; IE.sizeOpen = again ? !IE.sizeOpen : false; ieRefresh(); ieRender(); };
+  const size = IE.sizeOpen && IE.tool === "mbrush" ? h("label", { class: "ie-ssize" }, h("span", {}, T("Pinselgröße")),
+    h("input", { type: "range", min: 4, max: Math.max(60, Math.round(Math.max(IE.w, IE.h) / 6)), value: IE.size, disabled: off, "aria-label": T("Pinselgröße"), oninput: e => { IE.size = +e.target.value; ieRender(); } })) : null;
   const model = needModel ? h("button", { class: "btn primary ie-go", disabled: !!IE.dl.lama, onclick: () => { ieDownload("lama"); if (det && !det.ready) ieDownload("detect"); } }, icon("download", 16), IE.dl.lama ? T("Lade …") : T("Modell laden (einmalig, ca. 200 MB)")) : null;
-  const bar = h("div", { class: "ie-sbar" },
-    sb("undo", T("Rückgängig"), ieUndo, { disabled: off || !IE.undo.length }),
-    sb("search", T("Text"), () => { if (det && det.ready) ieRunDetect(); else { toast(T("Die Texterkennung ist noch nicht geladen – unter „Erweitert“ → „Modelle“ laden."), "bad"); } }, { disabled: off }),
-    sb("mbrush", T("Anmalen"), () => { IE.tool = "mbrush"; IE.sub = false; ieRefresh(); ieRender(); }, { on: paint }),
-    sb("eraser", T("Radierer"), () => { IE.tool = "mbrush"; IE.sub = true; ieRefresh(); ieRender(); }, { on: eraser }),
-    h("button", { class: "ie-sbtn ie-sgo", type: "button", disabled: off || !hasSel || needModel, onclick: () => ieRunRemove(), "aria-label": T("Entfernen") }, icon("wand", 24), h("span", {}, T("Entfernen"))));
-  const foot = h("div", { class: "ie-sfoot" },
-    h("button", { class: "btn sm ghost", onclick: () => ieSetSimple(false) }, icon("gear", 14), T("Erweitert")),
-    IE.busy ? h("button", { class: "btn sm danger", onclick: ieCancel }, icon("close", 14), T("Abbrechen")) : null,
-    h("span", { class: "grow" }),
-    h("button", { class: "btn sm primary", disabled: off, onclick: ieDone }, icon("check", 14), IE.ctx && IE.ctx.onSave ? (IE.ctx.saveLabel || T("Prüfen & speichern")) : T("Fertig")));
-  return [IE.hud, ...(model ? [model] : []), head, bar, foot];
+  return [IE.hud, model, size, h("div", { class: "ie-sbar" },
+    sb("search", T("Text"), () => { if (det && det.ready) ieRunDetect(); else toast(T("Die Texterkennung ist noch nicht geladen – am Computer oder Tablet unter „Modelle“ laden."), "bad"); }, { disabled: off }),
+    sb("mbrush", T("Anmalen"), pick(false), { on: paint }),
+    sb("eraser", T("Radierer"), pick(true), { on: eraser }),
+    IE.busy ? h("button", { class: "ie-sbtn ie-sgo", type: "button", onclick: ieCancel, "aria-label": T("Abbrechen") }, icon("close", 24), h("span", {}, T("Abbrechen")))
+      : h("button", { class: "ie-sbtn ie-sgo", type: "button", disabled: off || !hasSel || needModel, onclick: () => ieRunRemove(), "aria-label": T("Entfernen") }, icon("wand", 24), h("span", {}, T("Entfernen"))))];
 }
 function ieToggleSide() { IE.sideHidden = !IE.sideHidden; lsSet("p5ieSide", IE.sideHidden ? "0" : "1"); ieRefresh(); setTimeout(() => { ieSize(); if (IE.fitMode) ieFit(); ieRender(); }, 30); }
 function ieCancel() { if (IE.busy) { IE.busy.cancel = true; if (IE.batchRun) IE.batchRun.cancel = true; } }
@@ -1194,7 +1203,6 @@ function ieSide(off) {
       ieField(T("Animation beim Entfernen"), h("select", { "aria-label": T("Animation beim Entfernen"), onchange: e => { IE.anim = e.target.value; lsSet("p5ieAnim", IE.anim); } },
         [["dissolve", T("Auflösen")], ["contour", T("Kontur")], ["off", T("Aus")]].map(([v, lab]) => h("option", { value: v, selected: IE.anim === v }, lab))))));
   if (!ieIsPhone()) return [IE.hud, ...top, ...gT, ...gR, ...gM];
-  gM.push(h("button", { class: "btn ie-go", onclick: () => ieSetSimple(true) }, icon("brush", 18), T("Einfache Ansicht")));
   const tabs = [["tool", T("Werkzeug")], ["remove", T("Entfernen")], ["more", T("Mehr")]];
   const head = h("div", { class: "ie-sheethead" }, IE.hud, ...top,
     h("div", { class: "ie-tabs", role: "tablist" }, tabs.map(([id, lab]) => h("button", { class: "ie-tab" + (IE.tab === id && !IE.sheetMin ? " on" : ""), role: "tab", "aria-selected": IE.tab === id, onclick: () => { IE.tab = id; IE.sheetMin = false; ieRefresh(); } }, lab)),

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.7 – 2027-01-08
+
+**Fixed – image editor on the phone**
+- Detected text fields can be deselected again: a tap on a field now switches it even with the paint brush and the eraser (only a drag paints). The hit area is wider for a thumb, and the hint explains it.
+
+**Changed – image editor on the phone**
+- The phone (up to 600 px wide) has only the simple view now: the picture, a top row with undo, the picture counter and “Done”, and a bottom bar with *Text, Paint, Eraser, Remove*. The “Advanced” view is gone there; tablets and desktop keep the full editor.
+- The brush size slider opens only when you tap the active Paint or Eraser button again.
+- The text frames are a bit more generous by default on the phone (+10 %), since there is no slider for them.
+
 ## 0.12.6 – 2027-01-05
 
 **New – image editor**

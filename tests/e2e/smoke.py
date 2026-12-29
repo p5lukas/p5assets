@@ -159,17 +159,21 @@ def browse(url: str, problems: list[str]) -> None:
                 page.wait_for_selector(".ie-empty", state="hidden")
                 overflow("editor")
                 if page.evaluate("innerWidth") <= 600:
-                    page.evaluate("ieSetSimple(true)")
                     page.wait_for_selector(".ie-sbar")
-                    if page.locator(".ie-sbtn").count() != 5 or not page.locator(".ie-sgo").is_disabled():
+                    if page.locator(".ie-sbtn").count() != 4 or not page.locator(".ie-sgo").is_disabled():
                         problems.append(f"{tag} editor: simple phone bar is wrong")
-                    if page.locator(".ie-tool").first.is_visible():
-                        problems.append(f"{tag} editor: tool row still visible in the simple view")
-                    page.evaluate("IE.blocks = [{ pts: [[50, 50], [200, 50], [200, 100], [50, 100]], on: true }]; ieRefresh()")
-                    if page.locator(".ie-sgo").is_disabled() and not page.evaluate("IE.engines && IE.engines.engines.some(e => !e.ready)"):
-                        problems.append(f"{tag} editor: remove stays disabled although text is marked")
-                    page.evaluate("IE.blocks = []; ieSetSimple(false)")
-                    page.wait_for_selector(".ie-tool")
+                    if page.locator(".ie-tool").count():
+                        problems.append(f"{tag} editor: tool row is still on the phone")
+                    page.evaluate("IE.blocks = [{ pts: [[50, 50], [200, 50], [200, 100], [50, 100]], on: true }]; ieRefresh(); ieRender()")
+                    g0 = page.evaluate("(() => { const r = IE.cv.getBoundingClientRect(); return [r.x, r.y, IE.view.x, IE.view.y, IE.view.z]; })()")
+                    tx, ty = g0[0] + g0[2] + 120 * g0[4], g0[1] + g0[3] + 75 * g0[4]
+                    page.mouse.click(tx, ty)
+                    if page.evaluate("IE.blocks[0].on") is not False or page.evaluate("IE.maskBox") is not None:
+                        problems.append(f"{tag} editor: a tap with the paint brush did not deselect the text block")
+                    page.mouse.click(tx, ty)
+                    if page.evaluate("IE.blocks[0].on") is not True:
+                        problems.append(f"{tag} editor: a second tap did not select the text block again")
+                    page.evaluate("IE.blocks = []; IE.maskBox = null; ieRefresh()")
                 if page.evaluate("document.documentElement.scrollHeight - innerHeight") > 2:
                     problems.append(f"{tag} editor: the page scrolls ({page.evaluate('document.documentElement.scrollHeight - innerHeight')} px too tall)")
                 geo = page.evaluate("(() => { const r = IE.cv.getBoundingClientRect(); return [r.x, r.y, IE.view.x, IE.view.y, IE.view.z]; })()")
@@ -238,7 +242,7 @@ def browse(url: str, problems: list[str]) -> None:
                 page.evaluate("IE.cmp = true; ieRender(); IE.cmp = false; ieRender()")
                 page.evaluate("iePick()")
                 page.set_input_files("#picker", {"name": "u.png", "mimeType": "image/png", "buffer": mock_servers.jpg("Zwei", (500, 700))})
-                page.wait_for_selector(".ie-doc.on:nth-of-type(2)")
+                page.wait_for_selector(".ie-doc.on:nth-of-type(2)", state="attached")
                 if page.evaluate("IE.docs.length") != 2:
                     problems.append(f"{tag} editor: second image did not join the queue")
                 overflow("editor queue")
@@ -251,7 +255,7 @@ def browse(url: str, problems: list[str]) -> None:
                     z.writestr("Season01.jpg", mock_servers.jpg("S1", (400, 600)))
                 page.evaluate("iePick()")
                 page.set_input_files("#picker", {"name": "set.zip", "mimeType": "application/zip", "buffer": buf.getvalue()})
-                page.wait_for_selector(".ie-docs .ie-doc:nth-of-type(4)")
+                page.wait_for_selector(".ie-docs .ie-doc:nth-of-type(4)", state="attached")
                 names = page.evaluate("IE.docs.map(d => d.name)")
                 if names[2:] != ["Season01", "Season02"]:
                     problems.append(f"{tag} editor: ZIP load gave {names}")
@@ -281,9 +285,10 @@ def browse(url: str, problems: list[str]) -> None:
                 page.evaluate("IE.docs = []; IE.cur = -1; IE.has = false; window.__saved = 0")
                 page.evaluate("""(async () => { const c = document.createElement('canvas'); c.width = 300; c.height = 450; c.getContext('2d').fillRect(0, 0, 300, 450);
                   const b = await new Promise(r => c.toBlob(r, 'image/png')); imgEditOpen({ src: b, name: 'x', title: 'Titel – Poster', onSave: async () => { window.__saved++; } }); })()""")
-                page.wait_for_selector(".ie-overlay .ie-save")
+                save_sel = ".ie-overlay .ie-bar .btn.primary" if page.evaluate("innerWidth") <= 600 else ".ie-overlay .ie-save"
+                page.wait_for_selector(save_sel)
                 overflow("editor overlay")
-                page.click(".ie-overlay .ie-save")
+                page.click(save_sel)
                 page.wait_for_selector(".ie-review")
                 overflow("editor review")
                 page.click(".ie-review .btn.primary")
