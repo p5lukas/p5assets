@@ -321,6 +321,19 @@ def browse(url: str, problems: list[str]) -> None:
                 page.locator(".card:not(.movie)").first.click()
                 page.wait_for_selector(".drawer")
                 overflow("series view")
+                page.evaluate("S.seriesBuild && S.seriesBuild()")
+                page.wait_for_selector(".baddseasons")
+                before = page.locator(".bcard").count()
+                page.evaluate("document.querySelectorAll('.baddseasons button')[1].click()")
+                page.wait_for_timeout(400)
+                page.evaluate("(() => { const i = document.querySelector('.baddseasons input[type=number]'); i.value = +i.value + 2; document.querySelectorAll('.baddseasons button')[0].click(); })()")
+                page.wait_for_timeout(600)
+                if page.locator(".bcard").count() != before + 4:
+                    problems.append(f"{tag} series builder: seasons were not added ({before} -> {page.locator('.bcard').count()})")
+                overflow("series builder")
+                if os.environ.get("P5_E2E_SHOTS"):          # optional: pictures of the series builder for a visual check
+                    page.evaluate("document.querySelector('.baddseasons').scrollIntoView()")
+                    page.screenshot(path=str(Path(os.environ["P5_E2E_SHOTS"]) / f"builder-{lang}-{vname}.png"))
                 page.keyboard.press("Escape")
                 # settings: every step
                 page.click("button[title='Einstellungen'], button[title='Settings']")

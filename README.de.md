@@ -13,7 +13,7 @@ Ein schlanker Docker-Container im Matrix-Look. Er vergleicht deine Bibliotheken 
 
 ![Docker](https://img.shields.io/badge/Docker-ghcr.io%2Fp5lukas%2Fp5assets-00ff5a?logo=docker&logoColor=white&labelColor=0a1a0f)
 ![Unraid](https://img.shields.io/badge/Unraid-Template-00ff5a?labelColor=0a1a0f)
-![Status](https://img.shields.io/badge/Status-0.12-00ff5a?labelColor=0a1a0f)
+![Status](https://img.shields.io/badge/Status-0.13-00ff5a?labelColor=0a1a0f)
 
 <img src="docs/images/dashboard.png" alt="Dashboard" width="900">
 
@@ -21,7 +21,9 @@ Ein schlanker Docker-Container im Matrix-Look. Er vergleicht deine Bibliotheken 
 
 </div>
 
-> **Neu in 0.12:** ein **Bildeditor** (Pinsel-Symbol in der Kopfzeile): Text, Logos und Schauspielernamen aus Postern entfernen – inhaltsbasiert gefüllt (LaMa), automatische Texterkennung, Auswahl per Lasso / Rechteck / Ellipse / Pinsel / Zauberstab, Zuschneiden, mehrere Bilder (auch als ZIP) auf einmal, Senden an den Poster-Builder – und er öffnet sich dort, wo du ihn brauchst: in der Suche, der Vorschau und im Poster-Builder.
+> **Neu in 0.13:** der Bildeditor auf **einer Seite** (die Seite scrollt nie, du zoomst also nicht aus Versehen) und eine **einfache Ansicht fürs Handy** (Text erkennen, anmalen, radieren, entfernen – wie „Bereinigen“ in Apple Fotos), ein **Pinsel auf jeder Poster-Kachel**, **„Alle bearbeiten“ und „Alle speichern“** für eine ganze Serie und **zukünftige Staffeln** im Serien-Builder. Der **Scan der Bibliotheken ist schneller**, weil Plex, Sonarr/Radarr und der Assets-Ordner gleichzeitig gelesen werden.
+>
+> *0.12:* ein **Bildeditor** (Pinsel-Symbol in der Kopfzeile): Text, Logos und Schauspielernamen aus Postern entfernen – inhaltsbasiert gefüllt (LaMa), automatische Texterkennung, Auswahl per Lasso / Rechteck / Ellipse / Pinsel / Zauberstab, Zuschneiden, mehrere Bilder (auch als ZIP) auf einmal, Senden an den Poster-Builder – und er öffnet sich dort, wo du ihn brauchst: in der Suche, der Vorschau und im Poster-Builder.
 >
 > *0.11:* eine **Statistikseite**, eine **„Bald erscheinend“-Leiste**, ein **Webhook** für Sonarr/Radarr, eine **Diagnoseseite**, **Sicherung und Wiederherstellung** und mehr.
 >
@@ -88,6 +90,7 @@ Kein passendes Poster? Dann baust du eins direkt in p5assets. Es wird wie jedes 
 - **Serien:** ein Look für alle Poster, mit Staffelzeile („Season One“, „Specials“) in einer Farbe aus dem Bild. Einstellungen gelten für alle Poster, mit Ausnahmen pro Poster.
 - **Prüfen:** alle Poster nebeneinander vergleichen (gebaut, aktuell oder beides), jedes groß ansehen, zwischen Entwurf und vorhandenem Poster umschalten.
 - **Sets:** „Set laden“ (oder eine ZIP, einen Ordner oder mehrere Bilder auf den Builder ziehen) ordnet die Dateien anhand der Namen den Kacheln zu; sie werden die Hintergründe, gespeichert wird erst mit „Poster speichern“. Serien und Collections.
+- **Zukünftige Staffeln:** „Weitere Staffeln anlegen“ ergänzt Kacheln für Staffeln, die Plex und Sonarr noch nicht kennen (bis Staffel 50); der Staffeltext zählt von selbst weiter und folgt der Einstellung „Schreibweise“. Praktisch für eine Serie mit einem Bild und fortlaufenden Nummern.
 - **Gemerkt:** der Look jeder Serie bleibt erhalten. Später tauschst du zum Beispiel nur das Logo für alle Poster oder baust eine neue Staffel passend nach. Looks lassen sich auch als Vorlagen speichern, in eine Datei exportieren, wieder importieren, und eine Vorlage kann der Standard für neue Looks sein.
 - **Wo:** Filme: **Bauen** im Hover-Menü. Serien: **Bauen** in der Detailansicht. Collections: **Bauen** baut alle Filme einer Collection in einem Look und das Poster der Collection selbst, gespeichert als Kometa-Asset (`<Collection-Ordner>/<Name der Collection>/poster.jpg`). Oder **Selbst bauen** in der Online-Suche.
 
@@ -147,6 +150,8 @@ Das Pinsel-Symbol in der Kopfzeile öffnet einen Bildeditor für das, was du son
 - Das Bild bleibt in deinem Browser; nur der Ausschnitt, den du füllen lässt (und für die Texterkennung eine verkleinerte Kopie), geht an deinen eigenen p5assets-Server. Außer dem einmaligen Modell-Download verlässt nichts dein Netzwerk.
 
 <img src="docs/images/image-editor.png" alt="Bildeditor mit automatisch erkanntem Text" width="760">
+
+<img src="docs/images/image-editor-phone.png" alt="Die einfache Ansicht des Bildeditors auf dem Handy" width="280">
 
 ### Webhook, Diagnose, Sicherung, Tasten
 - **Webhook:** unter Einstellungen → Bibliotheken kannst du Sonarr/Radarr einen Scan auslösen lassen. Die dort angezeigte Adresse trägst du in Sonarr/Radarr ein (Einstellungen → Verbinden → + → Webhook, Methode POST, beim Import und beim Hinzufügen). Neue Titel erscheinen dann sofort; mehrere Meldungen kurz hintereinander ergeben einen Scan. Der Schlüssel steckt in der Adresse, gib sie nicht weiter.
@@ -232,7 +237,7 @@ Aus dem Quellcode: `docker compose up -d --build`.
 |---|---|---|
 | `:latest` | Branch `main` | stabil (Template und Compose-Datei nutzen diesen Tag) |
 | `:dev` | Branch `dev` | Neues testen |
-| `:0.11.0` | Git-Tag `v0.11.0` | feste Version |
+| `:0.13.0` | Git-Tag `v0.13.0` | feste Version |
 | `:sha-…` | jeder Build | Fehlersuche |
 
 Template und Compose-Datei nutzen `:latest` (Branch `main`). Neueste Funktionen testest du, indem du im Container-Formular das Feld *Repository* auf `ghcr.io/p5lukas/p5assets:dev` stellst; für eine feste Version nimmst du einen Versions-Tag wie `ghcr.io/p5lukas/p5assets:0.11.0`.

@@ -445,7 +445,7 @@ async def test_provider(provider: str, body: ApiTest):
             raise HTTPException(404, tr("Unbekannter Anbieter"))
     except httpx.HTTPStatusError as e:
         log.warning("API test %s: invalid key (HTTP %s)", provider, e.response.status_code)
-        raise HTTPException(400, tr("Ungültiger Key (HTTP {0})", e.response.status_code))
+        raise HTTPException(400, tr("Ungültiger Key (HTTP {0})", e.response.status_code)) from e
     except httpx.HTTPError as e:
         log.warning("API test %s: not reachable (%s)", provider, e)
         raise HTTPException(502, tr("Nicht erreichbar: {0}", short(e))) from None
@@ -487,7 +487,7 @@ async def browse(path: str = "/"):
             if e.is_dir() and not e.name.startswith("."):
                 dirs.append(e.name)
     except OSError as e:
-        raise HTTPException(403, str(e))
+        raise HTTPException(403, str(e)) from e
     return {"path": str(p.resolve()), "parent": str(p.resolve().parent), "dirs": dirs}
 
 
@@ -1465,7 +1465,7 @@ async def trash_restore(gid: str):
     try:
         meta = await asyncio.to_thread(trash.restore, gid)
     except FileNotFoundError:
-        raise HTTPException(404, tr("Eintrag nicht mehr vorhanden"))
+        raise HTTPException(404, tr("Eintrag nicht mehr vorhanden")) from None
     kometa.drop_indexes()
     item = next((i for i in scanner.STATE["items"] if i["id"] == meta.get("item_id")), None)
     if item:
@@ -1481,7 +1481,7 @@ async def trash_file(gid: str, n: int):
     try:
         meta = trash._load(gid)
     except (FileNotFoundError, ValueError):
-        raise HTTPException(404)
+        raise HTTPException(404) from None
     f = next((x for x in meta["files"] if x["n"] == n and not x["dir"]), None)
     p = trash._root() / gid / "data" / str(n)
     if not f or not p.is_file() or Path(f["orig"]).suffix.lower() not in kometa.IMAGE_EXTS:
@@ -1495,7 +1495,7 @@ async def trash_remove(gid: str):
     try:
         trash.remove(gid)
     except FileNotFoundError:
-        raise HTTPException(404, tr("Eintrag nicht mehr vorhanden"))
+        raise HTTPException(404, tr("Eintrag nicht mehr vorhanden")) from None
     return {"ok": True}
 
 

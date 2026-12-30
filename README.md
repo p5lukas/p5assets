@@ -13,7 +13,7 @@ A small Docker container with a Matrix look. It compares your libraries with you
 
 ![Docker](https://img.shields.io/badge/Docker-ghcr.io%2Fp5lukas%2Fp5assets-00ff5a?logo=docker&logoColor=white&labelColor=0a1a0f)
 ![Unraid](https://img.shields.io/badge/Unraid-Template-00ff5a?labelColor=0a1a0f)
-![Status](https://img.shields.io/badge/Status-0.12-00ff5a?labelColor=0a1a0f)
+![Status](https://img.shields.io/badge/Status-0.13-00ff5a?labelColor=0a1a0f)
 
 <img src="docs/images/dashboard.png" alt="p5assets dashboard with poster grid, tabs and coverage statistics" width="900">
 
@@ -21,7 +21,9 @@ A small Docker container with a Matrix look. It compares your libraries with you
 
 </div>
 
-> **New in 0.12:** an **image editor** (brush symbol in the header): remove text, logos and actor names from posters with a content-aware fill (LaMa), automatic text detection, lasso / rectangle / ellipse / brush / magic wand selection, crop, several images (also a ZIP) at once, send to the poster builder, and it opens right where you need it: in the search results, the preview and the poster builder.
+> **New in 0.13:** the image editor on **one screen** (the page never scrolls, so you do not zoom by accident) and a **simple view for the phone** (detect text, paint, erase, remove – like “Clean Up” in Apple Photos), a **brush on every poster tile**, **“Edit all” and “Save all”** for a whole series, and **future seasons** in the series builder. The **library scan is faster** because Plex, Sonarr/Radarr and the assets folder are read at the same time.
+>
+> *0.12:* an **image editor** (brush symbol in the header): remove text, logos and actor names from posters with a content-aware fill (LaMa), automatic text detection, lasso / rectangle / ellipse / brush / magic wand selection, crop, several images (also a ZIP) at once, send to the poster builder, and it opens right where you need it: in the search results, the preview and the poster builder.
 >
 > *0.11:* a **statistics page**, a **“Coming soon” strip**, a **webhook** for Sonarr/Radarr, a **diagnosis page**, **backup and restore**, and more.
 >
@@ -91,6 +93,7 @@ No suitable poster? Build one right in p5assets. It is saved like any other post
 - **Series:** one look for all posters, with a season line (“Season One”, “Specials”) in a colour taken from the picture. Settings apply to all posters, with exceptions per poster.
 - **Check:** compare all posters side by side (built, current or both), view each one large, switch between draft and existing poster.
 - **Sets:** “Load set” (or drop a ZIP, folder or several pictures on the builder) assigns the files to the tiles by their names; they become the backgrounds, and nothing is saved until you press save. Series and collections.
+- **Future seasons:** “Create more seasons” adds tiles for seasons Plex and Sonarr do not know yet (up to season 50); the season text counts on by itself and follows the “Spelling” setting. Handy for a series with one picture and running numbers.
 - **Remembered:** the look of each series is kept, so later you can swap only the logo on all posters or add a season in the same style. Looks can also be saved as presets, exported to a file, imported again, and one preset can be the default for new looks.
 - **Where:** movies: “Build” in the hover menu. Series: “Build” in the detail view. Collections: “Build” builds all films of a collection in one look, and the poster of the collection itself, saved as a Kometa asset (`<collections folder>/<name of the collection>/poster.jpg`). Or “Build it myself” in the online search.
 
@@ -145,6 +148,8 @@ The brush symbol in the header opens an image editor for things you otherwise do
 - The picture stays in your browser; only the section you let fill (and, for text detection, a shrunk copy) goes to your own p5assets server. Nothing leaves your network except the one-time model download.
 
 <img src="docs/images/image-editor.png" alt="Image editor with automatically detected text" width="760">
+
+<img src="docs/images/image-editor-phone.png" alt="The simple view of the image editor on a phone" width="280">
 
 ### Webhook, diagnosis, backup, keys
 - **Webhook:** under Settings → Libraries you can let Sonarr/Radarr start a scan. Copy the address shown there into Sonarr/Radarr (Settings → Connect → + → Webhook, method POST, on import and on add). New titles then show up at once; many messages in a row lead to one scan. The key is part of the address, so do not share it.
@@ -227,7 +232,7 @@ Files are written as `PUID=99` / `PGID=100` (nobody/users). To update, use *Forc
 |---|---|---|
 | `:latest` | branch `main` | stable (the template and compose file use this) |
 | `:dev` | branch `dev` | newest features, for testing |
-| `:0.11.0` | Git tag `v0.11.0` | pinned version |
+| `:0.13.0` | Git tag `v0.13.0` | pinned version |
 | `:sha-…` | every build | troubleshooting |
 
 The template and the compose file use `:latest` (branch `main`). To try the newest features, set the *Repository* field in the container settings to `ghcr.io/p5lukas/p5assets:dev`; to stay on one version, use a version tag such as `ghcr.io/p5lukas/p5assets:0.11.0`.

@@ -314,6 +314,7 @@ function makeBuilder(opts) {
 
   const root = h("div", { class: "builder" });
   const cards = {}, canvases = {};
+  let addSeasons = null;                              // series: the block "Create more seasons" (built further down)
   const status = h("div", { class: "hint bstatus", "aria-live": "polite" });
 
   /* --- drawing ---------------------------------------------------------- */
@@ -760,6 +761,7 @@ function makeBuilder(opts) {
     fill(swatches, [...(P[key].palette || []), "#ffffff", "#141414"].map(c => h("button", { type: "button", class: "swatch" + (P[key].color && P[key].color.toLowerCase() === c.toLowerCase() ? " on" : ""),
       style: `background:${c}`, title: c, "aria-label": c, onclick: () => setColor(c) })));
     root.querySelector(".bedit").textContent = slots.find(s => s.key === key).label;
+    if (addSeasons) addSeasons.sync();
     root.querySelector(".bnote").textContent = noteFor(key);
     const n = slots.filter(s => P[s.key].bg).length;
     saveBtn.disabled = saving || !n; saveBtn.textContent = TP(n, "Ein Poster speichern", "{0} Poster speichern");
@@ -793,7 +795,7 @@ function makeBuilder(opts) {
     const act = (name, label, fn) => h("button", { class: "btn sm bempty-btn", type: "button", title: label, "aria-label": label, onclick: e => { e.stopPropagation(); selectSlot(s.key); fn(); } }, icon(name, 14), h("span", {}, label));
     box.append(h("div", { class: "bempty" }, act("search", T("Online suchen"), () => bgOnline(s.key)), act("upload", T("Datei wählen"), () => pickFiles(files => bgFromFile(s.key, files), false))));
     const card = h("div", { class: "bcard nobg", "data-key": s.key, onclick: () => { selectSlot(s.key); if (matchMedia("(hover:none)").matches) box.classList.toggle("show"); }, ondblclick: () => zoom(s.key) },
-      box, h("div", { class: "blabel" }, h("span", {}, s.label), s.when ? h("small", { class: "relsmall" }, T("ab {0}", fmtDay(s.when))) : null, h("small", { class: "bcustom" }, T("angepasst"))));
+      box, h("div", { class: "blabel" }, h("span", {}, s.label), s.when ? h("small", { class: "relsmall" }, T("ab {0}", fmtDay(s.when))) : s.fresh ? h("small", { class: "relsmall" }, T("Noch nicht in Plex")) : null, h("small", { class: "bcustom" }, T("angepasst"))));
     makeDropTarget(card, files => files.length === 1 && isImageFile(files[0].file) ? bgFromFile(s.key, files) : setFromFiles(files), T("Loslassen: Hintergrund für {0}", s.label));
     if (multi) {                                                    // drag a poster onto another one: it gets the same background
       card.addEventListener("dragstart", e => { e.dataTransfer.setData(SLOT_DRAG, s.key); e.dataTransfer.effectAllowed = "copy"; });
@@ -812,6 +814,34 @@ function makeBuilder(opts) {
     addSpecials.remove(); selectSlot(s.key); paint(s.key);
   } }, "＋ ", T("Specials hinzufügen")) : null;
   if (addSpecials) grid.append(addSpecials);
+  /** Series: posters for seasons that do not exist yet (Plex and Sonarr do not know them) – e.g. the same look with a running season number. */
+  addSeasons = multi && it.type === "show" ? (() => {
+    const maxS = it.max_season ?? 50, last = () => Math.max(0, ...slots.filter(x => x.season != null).map(x => x.season));
+    const num = h("input", { type: "number", class: "numfld", min: 1, max: maxS, value: Math.min(maxS, last() + 1), "aria-label": T("Bis Staffel") });
+    const same = h("input", { type: "checkbox", checked: true });
+    const sameLab = h("label", { class: "ie-chk", hidden: true }, same, h("span", {}, T("Hintergrund des gewählten Posters übernehmen")));
+    const add = to => {
+      to = Math.min(maxS, Math.floor(+to));
+      const from = last() + 1;
+      if (!(to >= from)) { toast(T("Diese Staffeln gibt es schon."), "bad"); return; }
+      const src = sel && P[sel] && P[sel].bg && same.checked ? { bg: P[sel].bg, fit: P[sel].fit } : null;
+      for (let n = from; n <= to; n++) {
+        const sl = { key: "season-" + n, season: n, label: slotLabel("season-" + n, "show"), fresh: true };
+        P[sl.key] = newP(sl); P[sl.key].line = seasonLine(n, lineStyle); slots.push(sl);
+        const card = makeCard(sl);
+        grid.insertBefore(card, addSpecials && addSpecials.isConnected ? addSpecials : null);   // (before the “Add Specials” button, if it is still there)
+        if (src) setBg(sl.key, { ...src.bg }, src.fit); else paint(sl.key);
+      }
+      num.value = Math.min(maxS, to + 1); syncControls();
+      toast(from === to ? T("Staffel {0} angelegt.", from) : T("Staffel {0} bis {1} angelegt.", from, to), "ok");
+    };
+    const box = h("div", { class: "bsec baddseasons" },
+      h("h4", {}, T("Weitere Staffeln anlegen")), h("span", { class: "hint", style: "margin:0" }, T("für Staffeln, die es noch nicht gibt – der Text zählt von selbst weiter")),
+      h("div", { class: "row wrap" }, h("span", {}, T("bis Staffel")), num, h("button", { class: "btn sm", type: "button", onclick: () => add(num.value) }, "＋ ", T("Anlegen")),
+        h("button", { class: "btn sm", type: "button", onclick: () => add(last() + 1) }, "＋ ", T("1 Staffel"))), sameLab);
+    box.sync = () => { sameLab.hidden = !(sel && P[sel] && P[sel].bg); };
+    return box;
+  })() : null;
   const saveBtn = h("button", { class: "btn primary", type: "button", onclick: () => save() }, "");
 
   /* --- saving ----------------------------------------------------------- */
@@ -877,8 +907,9 @@ function makeBuilder(opts) {
   makeDropTarget(titleSec, logoFromFile);
   const setBtn = slots.length > 1 ? h("button", { class: "btn sm", type: "button", title: T("ZIP, Ordner oder mehrere Bilder laden: p5assets ordnet sie den Kacheln zu, sie werden die Hintergründe"), onclick: () => pickSet(setFromFiles, true) }, icon("upload", 14), T("Set laden")) : null;
   const compareBtn = slots.length >= 1 ? h("button", { class: "btn sm", type: "button", title: T("Aktuelle und gebaute Poster nebeneinander ansehen"), onclick: () => openCompare(slots, k => paint(k, true, false, 360), k => { selectSlot(k); zoom(k); }, currentUrl) }, icon("eye", 14), T("Vergleichen")) : null;
+  const editAllBtn = multi && !col ? h("button", { class: "btn sm", type: "button", title: T("Alle vorhandenen Hintergründe als Stapel in den Bildeditor schicken"), onclick: bgEditAll }, icon("brush", 15), T("Alle bearbeiten")) : null;
   const controls = h("div", { class: "bcontrols" },
-    h("div", { class: "bhead" }, h("span", { class: "hint", style: "margin:0" }, T("Bearbeitet:")), h("b", { class: "bedit" }), h("span", { class: "spacer" }), setBtn, compareBtn),
+    h("div", { class: "bhead" }, h("span", { class: "hint", style: "margin:0" }, T("Bearbeitet:")), h("b", { class: "bedit" }), h("span", { class: "spacer" }), setBtn, compareBtn, editAllBtn),
     lookNote,
     h("div", { class: "hint bbghint" }, T("Hintergrund: über ein Poster fahren (am Handy antippen) – suchen, Datei wählen, Vorschau. Ein Poster auf ein anderes ziehen kopiert den Hintergrund.")),
     h("label", { class: "bchk ballchk" }, allChk, T("Einstellungen für alle Poster")),
@@ -891,6 +922,7 @@ function makeBuilder(opts) {
     h("div", { class: "bsec bseason" }, h("h4", {}, T("Staffeltext")),
       h("label", { class: "bchk" }, seasonChk, T("Staffeltext anzeigen")),
       seasonBody),
+    addSeasons,
     h("div", { class: "bsec" }, h("h4", {}, T("Vorlagen")),
       h("div", { class: "row wrap" }, presetSel, h("button", { class: "btn sm", type: "button", onclick: savePreset }, T("Als Vorlage speichern …")), h("button", { class: "btn sm ghost", type: "button", onclick: deletePreset }, T("Vorlage löschen …")),
         h("button", { class: "btn sm", type: "button", title: T("Mit welchem Look neue Looks starten"), onclick: chooseDefault }, T("Standard wählen …")),
@@ -898,8 +930,7 @@ function makeBuilder(opts) {
         h("button", { class: "btn sm ghost", type: "button", title: T("Vorlagen aus einer Datei laden"), onclick: importPresets }, T("Importieren …")),
         h("span", { class: "spacer" }), h("button", { class: "btn sm ghost", type: "button", title: T("Alle Einstellungen auf Standard, Hintergründe und Logo bleiben"), onclick: resetAll }, T("Alles zurücksetzen")))),
     h("div", { class: "row wrap bfoot" }, saveBtn, opts.onCancel ? h("button", { class: "btn", type: "button", onclick: opts.onCancel }, T("Abbrechen")) : null, status));
-  const editAllBtn = multi && !col ? h("button", { class: "btn sm", type: "button", title: T("Alle vorhandenen Hintergründe als Stapel in den Bildeditor schicken"), onclick: bgEditAll }, icon("brush", 15), T("Alle bearbeiten")) : null;
-  root.append(...(editAllBtn ? [h("div", { class: "row", style: "margin:0 0 8px" }, editAllBtn)] : []), grid, controls);
+  root.append(grid, controls);
   if (slots.length > 1) makeDropTarget(root, setFromFiles, T("Loslassen: Set den Kacheln zuordnen"));
 
   (async () => {

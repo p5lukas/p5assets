@@ -1,6 +1,22 @@
 # Changelog
 
-## 0.12.8 – 2027-01-10
+## 0.13.0 – 2026-12-30
+
+**New – poster builder**
+- **Future seasons:** a block “Create more seasons” (up to season 50) adds tiles for seasons that Plex and Sonarr do not know yet, with “up to season N” or “+1 season”. The background of the selected poster can be copied to them; the season text counts on by itself and follows the “Spelling” setting. They are saved as `SeasonNN` in the Kometa folder.
+- “Edit all” (brush) now sits in the header row of the settings, next to “Compare”.
+
+**Faster – library scan**
+- Plex, Sonarr/Radarr and the assets folder are read **at the same time** instead of one after the other; Plex libraries, seasons and collection members are requested side by side, and several Sonarr/Radarr instances too. The scan takes about as long as the slowest source instead of the sum of all.
+
+**Image editor (summary of 0.12.x)**
+- One screen without page scrolling, a simple view on the phone (detect text, paint, erase, remove), a brush on every poster tile, “Edit all” / “Save all” for a series, a real “Cancel”, progress in the side panel and a livelier animation.
+
+**Fixed**
+- Error chains in the API (`raise … from`), so the real cause is kept in the log.
+- English texts: one spelling (British: “colour”) everywhere.
+
+## 0.12.8 – 2026-12-30
 
 **Fixed – image editor**
 - **Cancel really cancels:** the button only set a flag that was read between two requests. Now it aborts the running request (text detection, upload, ZIP import) and tells the server, so the editor is free at once, even if the server does not answer. “Save all” and the batch stop after the current picture.
@@ -8,7 +24,7 @@
 **New – image editor on the phone**
 - **Text frame slider:** after the text detection a slider “Text frame … %” (−30 … +60 %, default +10 %, remembered, with a “Default” button) makes the frames around the lettering larger or smaller – for dots over letters or generous frames.
 
-## 0.12.7 – 2027-01-08
+## 0.12.7 – 2026-12-30
 
 **Fixed – image editor on the phone**
 - Detected text fields can be deselected again: a tap on a field now switches it even with the paint brush and the eraser (only a drag paints). The hit area is wider for a thumb, and the hint explains it.
@@ -18,7 +34,7 @@
 - The brush size slider opens only when you tap the active Paint or Eraser button again.
 - The text frames are a bit more generous by default on the phone (+10 %), since there is no slider for them.
 
-## 0.12.6 – 2027-01-05
+## 0.12.6 – 2026-12-30
 
 **New – image editor**
 - **Simple view on the phone** (like “Clean Up” in Apple Photos): a big picture and one bottom bar with *Undo, Text, Paint, Eraser, Remove* plus *Done*. “Text” detects text only when you tap it. Everything else (crop, lasso, magic wand, colours, stack, export, models) is behind “Advanced”; “Simple view” switches back, and the choice is remembered. Tablets and desktop keep the full editor.
@@ -30,7 +46,7 @@
 **Checked**
 - Translations (placeholders, spacing, wording), JavaScript syntax of all files, stricter lint rules for the Python code and the layout on phone, tablet and desktop were re-checked.
 
-## 0.12.5 – 2027-01-02
+## 0.12.5 – 2026-12-30
 
 **New**
 - **Series builder – “Edit all”:** a brush button above the tiles sends all existing backgrounds to the image editor as one stack (tiles without a background are left out). Mark the text once, copy it to all images or detect it everywhere; each result goes back to its own tile as the background (nothing is saved until you save in the builder).
@@ -38,7 +54,7 @@
 **Fixed**
 - Switching the language on the start page made the “Coming soon” strip at the top disappear until the page was reloaded. It is now redrawn in the new language.
 
-## 0.12.4 – 2026-12-31
+## 0.12.4 – 2026-12-30
 
 **New – image editor**
 - **Everything on one screen:** the editor now fills exactly the screen height and the page itself never scrolls, so pinching or the wheel only ever zooms the picture. A single toolbar row on top, the picture area in the middle with the hint as a short fading label, the picture strip as a narrow column on the left, and a side panel with its own scroll and collapsible sections (stack, export). `Tab` hides or shows the side panel (remembered). On a phone the panel is a bottom sheet with the tabs Tool / Remove / More, always showing the “Remove” button when something is marked, and it can be folded away.

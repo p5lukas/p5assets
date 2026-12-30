@@ -114,73 +114,91 @@ def _ids_keys(item: dict) -> list[tuple]:
     return [(item["type"], k, v) for k, v in item["ids"].items() if v]
 
 
-async def _plex_items(cfg: dict, world: dict, plex: Plex, warnings: list[str]) -> list[dict]:
+async def _plex_library(lib: dict, plex: Plex, warnings: list[str]) -> list[dict]:
+    """One Plex library as a list of titles. The requests of a library run side by side (the server answers them independently)."""
     items: list[dict] = []
-    for lib in cfg["libraries"]:
-        if not lib.get("enabled") or lib.get("world") != world["id"]:
-            continue
-        STATE["progress"] = ["{0}: scanne {1} …", world["name"], lib["title"]]
-        raw = await plex.items(lib["key"])
-        seasons_by_show: dict[str, list[dict]] = {}
-        locations: dict[str, list[str]] = {}
-        if lib["type"] == "show":
-            for s in await plex.seasons(lib["key"]):
-                if s.get("index") is None:
-                    continue
-                seasons_by_show.setdefault(str(s.get("parentRatingKey")), []).append({
-                    "number": int(s["index"]), "title": s.get("title", ""),
-                    "rating_key": str(s["ratingKey"]), "thumb": s.get("thumb", ""),
-                })
-            need = [str(m["ratingKey"]) for m in raw if not m.get("Location")]
-            if need:
-                STATE["progress"] = ["{0}: lese Pfade ({1}) …", world["name"], lib["title"]]
-                locations = await plex.show_locations(need)
-        in_collection: dict[str, list[dict]] = {}
-        if lib["type"] == "movie":     # what Plex shows as collections (optional: a failure only costs the collection overview)
-            try:
-                for c in await plex.collections(lib["key"]):
-                    for member in await plex.collection_members(str(c["ratingKey"])):
-                        in_collection.setdefault(member, []).append({"id": f"{lib['key']}:{c['ratingKey']}", "title": c.get("title", "")})
-            except PlexError as e:
-                warnings.append(["Collections von „{0}“ nicht gelesen: {1}", lib["title"], str(e)])
-        for md in raw:
-            rk = str(md["ratingKey"])
-            if lib["type"] == "movie":
-                folder = _movie_folder(md)
-            else:
-                locs = [l.get("path") for l in md.get("Location", [])] or locations.get(rk, [])
-                folder = kometa.media_folder_name(locs[0], False) if locs else ""
-            items.append({
-                "rating_key": rk, "library_title": lib["title"], "type": lib["type"],
-                "title": md.get("title", ""), "original_title": md.get("originalTitle", ""),
-                "year": md.get("year"), "folder": folder, "thumb": md.get("thumb", ""),
-                "ids": providers.ids_from_guids(md.get("Guid", [])),
-                "seasons": sorted(seasons_by_show.get(rk, []), key=lambda s: s["number"]),
-                "collections": in_collection.get(rk, []),
-                "in_plex": True, "sources": ["Plex"],
+    seasons_by_show: dict[str, list[dict]] = {}
+    locations: dict[str, list[str]] = {}
+    in_collection: dict[str, list[dict]] = {}
+    if lib["type"] == "show":
+        raw, seasons = await asyncio.gather(plex.items(lib["key"]), plex.seasons(lib["key"]))
+        for s in seasons:
+            if s.get("index") is None:
+                continue
+            seasons_by_show.setdefault(str(s.get("parentRatingKey")), []).append({
+                "number": int(s["index"]), "title": s.get("title", ""),
+                "rating_key": str(s["ratingKey"]), "thumb": s.get("thumb", ""),
             })
+        need = [str(m["ratingKey"]) for m in raw if not m.get("Location")]
+        if need:
+            locations = await plex.show_locations(need)
+    else:
+        raw = await plex.items(lib["key"])
+        try:      # what Plex shows as collections (optional: a failure only costs the collection overview)
+            cols = await plex.collections(lib["key"])
+            gate = asyncio.Semaphore(6)
+
+            async def members(c: dict) -> tuple[dict, list[str]]:
+                async with gate:
+                    return c, await plex.collection_members(str(c["ratingKey"]))
+            for c, ids in await asyncio.gather(*(members(c) for c in cols)):
+                for member in ids:
+                    in_collection.setdefault(member, []).append({"id": f"{lib['key']}:{c['ratingKey']}", "title": c.get("title", "")})
+        except PlexError as e:
+            warnings.append(["Collections von „{0}“ nicht gelesen: {1}", lib["title"], str(e)])
+    for md in raw:
+        rk = str(md["ratingKey"])
+        if lib["type"] == "movie":
+            folder = _movie_folder(md)
+        else:
+            locs = [l.get("path") for l in md.get("Location", [])] or locations.get(rk, [])
+            folder = kometa.media_folder_name(locs[0], False) if locs else ""
+        items.append({
+            "rating_key": rk, "library_title": lib["title"], "type": lib["type"],
+            "title": md.get("title", ""), "original_title": md.get("originalTitle", ""),
+            "year": md.get("year"), "folder": folder, "thumb": md.get("thumb", ""),
+            "ids": providers.ids_from_guids(md.get("Guid", [])),
+            "seasons": sorted(seasons_by_show.get(rk, []), key=lambda s: s["number"]),
+            "collections": in_collection.get(rk, []),
+            "in_plex": True, "sources": ["Plex"],
+        })
     return items
 
 
+async def _plex_items(cfg: dict, world: dict, plex: Plex, warnings: list[str]) -> list[dict]:
+    libs = [lib for lib in cfg["libraries"] if lib.get("enabled") and lib.get("world") == world["id"]]
+    if not libs:
+        return []
+    STATE["progress"] = ["{0}: scanne {1} …", world["name"], ", ".join(lib["title"] for lib in libs)]
+    gate = asyncio.Semaphore(3)
+
+    async def one(lib: dict) -> list[dict]:
+        async with gate:
+            return await _plex_library(lib, plex, warnings)
+    parts = await asyncio.gather(*(one(lib) for lib in libs))      # the order of the libraries stays as configured
+    return [it for part in parts for it in part]
+
+
 async def _arr_items(cfg: dict, world: dict, warnings: list[str]) -> list[dict]:
-    out: list[dict] = []
-    for inst in cfg["arr"]:
-        if inst.get("world") != world["id"] or not inst.get("url") or not inst.get("api_key"):
-            continue
-        STATE["progress"] = ["{0}: lese {1} …", world["name"], inst["name"]]
+    insts = [i for i in cfg["arr"] if i.get("world") == world["id"] and i.get("url") and i.get("api_key")]
+
+    async def one(inst: dict) -> list[dict]:
         try:
             entries = await arr.fetch(inst)
             if inst.get("hide_unmonitored"):
                 hidden = sum(1 for e in entries if not e["monitored"])
                 entries = [e for e in entries if e["monitored"]]
                 log.info("%s: %d unmonitored titles hidden", inst["name"], hidden)
-            out.extend(entries)
             dated = sum(1 for e in entries if (e.get("release") or {}).get("from") or (e.get("release") or {}).get("seasons"))
             log.info("%s: %d titles read, %d with release dates", inst["name"], len(entries), dated)      # so it is clear whether the dates are missing in Sonarr / Radarr or only in the display
+            return entries
         except arr.ArrError as e:
             warnings.append(["{0}: {1}", inst["name"], str(e)])
             STATE["failed"].setdefault(world["id"], []).append(inst["name"])   # their titles are missing from this scan
-    return out
+            return []
+    if insts:
+        STATE["progress"] = ["{0}: lese {1} …", world["name"], ", ".join(i["name"] for i in insts)]
+    return [e for part in await asyncio.gather(*(one(i) for i in insts)) for e in part]
 
 
 def _merge(plex_items: list[dict], arr_items: list[dict]) -> list[dict]:
@@ -295,11 +313,15 @@ async def scan() -> None:
             try:
                 for world in cfg["worlds"]:
                     STATE["progress"] = ["{0}: lese Assets-Ordner …", world["name"]]
-                    index = await asyncio.to_thread(
-                        kometa.get_index, Path(world["assets_path"]), cfg["assets"]["asset_folders"],
-                        world.get("search_depth", 3), True)
-                    plex_items = await _plex_items(cfg, world, plex, warnings) if plex else []
-                    arr_items = await _arr_items(cfg, world, warnings)
+                    STATE["progress"] = ["{0}: lese Plex, Sonarr/Radarr und Assets-Ordner …", world["name"]]
+
+                    async def no_plex() -> list[dict]:
+                        return []
+                    # the three sources do not depend on each other: the folder scan (a thread) runs while Plex and Sonarr/Radarr answer
+                    index, plex_items, arr_items = await asyncio.gather(
+                        asyncio.to_thread(kometa.get_index, Path(world["assets_path"]), cfg["assets"]["asset_folders"], world.get("search_depth", 3), True),
+                        _plex_items(cfg, world, plex, warnings) if plex else no_plex(),
+                        _arr_items(cfg, world, warnings))
                     items = _merge(plex_items, arr_items)
                     done = _finish(world, items, index, cfg["assets"]["ignore_specials"])
                     all_items.extend(done)
