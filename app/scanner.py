@@ -114,6 +114,36 @@ def _ids_keys(item: dict) -> list[tuple]:
     return [(item["type"], k, v) for k, v in item["ids"].items() if v]
 
 
+def _plan(cfg: dict, world: dict, plex: Plex | None) -> dict:
+    """What this scan reads for one world – the status line on the start page shows it (Plex, Sonarr, Radarr, assets folder)."""
+    cols: list[dict] = []
+    libs = [lib for lib in cfg["libraries"] if lib.get("enabled") and lib.get("world") == world["id"]]
+    if plex and libs:
+        cols.append({"kind": "plex", "name": "Plex", "state": "run", "count": None,
+                     "kids": [{"key": str(lib["key"]), "name": lib["title"], "state": "run", "count": None} for lib in libs]})
+    for kind, label in (("sonarr", "Sonarr"), ("radarr", "Radarr")):
+        insts = [i for i in cfg["arr"] if i.get("world") == world["id"] and i.get("kind") == kind and i.get("url") and i.get("api_key")]
+        if insts:
+            cols.append({"kind": kind, "name": label, "state": "run", "count": None,
+                         "kids": [{"key": f"{kind}:{i['name']}", "name": i["name"], "state": "run", "count": None} for i in insts]})
+    return {"world": world["name"], "cols": cols, "folder": "run", "phase": "read"}
+
+
+def _mark(kind: str, key: str, state: str, count: int | None = None) -> None:
+    """One library or instance is done (or failed); the state of its column follows from its parts."""
+    src = STATE.get("sources")
+    for col in (src or {}).get("cols", []):
+        if col["kind"] != kind:
+            continue
+        for kid in col["kids"]:
+            if kid["key"] == key:
+                kid["state"], kid["count"] = state, count
+        states = [k["state"] for k in col["kids"]]
+        col["state"] = "run" if "run" in states else "fail" if "fail" in states else "ok"
+        counts = [k["count"] for k in col["kids"] if k["count"] is not None]
+        col["count"] = sum(counts) if counts and col["state"] != "run" else None
+
+
 async def _plex_library(lib: dict, plex: Plex, warnings: list[str]) -> list[dict]:
     """One Plex library as a list of titles. The requests of a library run side by side (the server answers them independently)."""
     items: list[dict] = []
@@ -174,7 +204,13 @@ async def _plex_items(cfg: dict, world: dict, plex: Plex, warnings: list[str]) -
 
     async def one(lib: dict) -> list[dict]:
         async with gate:
-            return await _plex_library(lib, plex, warnings)
+            try:
+                part = await _plex_library(lib, plex, warnings)
+            except Exception:
+                _mark("plex", str(lib["key"]), "fail")
+                raise
+            _mark("plex", str(lib["key"]), "ok", len(part))
+            return part
     parts = await asyncio.gather(*(one(lib) for lib in libs))      # the order of the libraries stays as configured
     return [it for part in parts for it in part]
 
@@ -191,8 +227,10 @@ async def _arr_items(cfg: dict, world: dict, warnings: list[str]) -> list[dict]:
                 log.info("%s: %d unmonitored titles hidden", inst["name"], hidden)
             dated = sum(1 for e in entries if (e.get("release") or {}).get("from") or (e.get("release") or {}).get("seasons"))
             log.info("%s: %d titles read, %d with release dates", inst["name"], len(entries), dated)      # so it is clear whether the dates are missing in Sonarr / Radarr or only in the display
+            _mark(inst["kind"], f"{inst['kind']}:{inst['name']}", "ok", len(entries))
             return entries
         except arr.ArrError as e:
+            _mark(inst["kind"], f"{inst['kind']}:{inst['name']}", "fail")
             warnings.append(["{0}: {1}", inst["name"], str(e)])
             STATE["failed"].setdefault(world["id"], []).append(inst["name"])   # their titles are missing from this scan
             return []
@@ -299,7 +337,7 @@ async def scan() -> None:
         return
     async with _lock:
         cfg = config.get()
-        STATE.update(running=True, error=None, warnings=[], progress=["Starte Scan …"], failed={})
+        STATE.update(running=True, error=None, warnings=[], progress=["Starte Scan …"], failed={}, sources=None)
         t0 = time.time()
         log.info("Scan started (%d world(s))", len(cfg["worlds"]))
         try:
@@ -314,16 +352,24 @@ async def scan() -> None:
                 for world in cfg["worlds"]:
                     STATE["progress"] = ["{0}: lese Assets-Ordner …", world["name"]]
                     STATE["progress"] = ["{0}: lese Plex, Sonarr/Radarr und Assets-Ordner …", world["name"]]
+                    STATE["sources"] = _plan(cfg, world, plex)
 
                     async def no_plex() -> list[dict]:
                         return []
+
+                    async def read_folder(world: dict = world) -> dict:
+                        idx = await asyncio.to_thread(kometa.get_index, Path(world["assets_path"]), cfg["assets"]["asset_folders"], world.get("search_depth", 3), True)
+                        STATE["sources"]["folder"] = "ok"
+                        return idx
                     # the three sources do not depend on each other: the folder scan (a thread) runs while Plex and Sonarr/Radarr answer
                     index, plex_items, arr_items = await asyncio.gather(
-                        asyncio.to_thread(kometa.get_index, Path(world["assets_path"]), cfg["assets"]["asset_folders"], world.get("search_depth", 3), True),
+                        read_folder(),
                         _plex_items(cfg, world, plex, warnings) if plex else no_plex(),
                         _arr_items(cfg, world, warnings))
+                    STATE["sources"]["phase"] = "merge"
                     items = _merge(plex_items, arr_items)
                     done = _finish(world, items, index, cfg["assets"]["ignore_specials"])
+                    STATE["sources"]["phase"] = "done"
                     all_items.extend(done)
                     history.record(world["id"], len(done), sum(len([s for s in i["slots"].values() if not s.get("extra")]) for i in done),
                                    sum(i["missing"] for i in done))
@@ -431,6 +477,7 @@ def summary() -> dict:
     return {
         "worlds": worlds, "scanned_at": STATE["scanned_at"], "running": STATE["running"],
         "error": STATE["error"], "warnings": [render(w) for w in STATE["warnings"]], "progress": render(STATE["progress"]),
+        "sources": STATE.get("sources"),
     }
 
 

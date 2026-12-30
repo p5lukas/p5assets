@@ -23,6 +23,8 @@ Ein schlanker Docker-Container im Matrix-Look. Er vergleicht deine Bibliotheken 
 
 > **Neu in 0.13:** der Bildeditor auf **einer Seite** (die Seite scrollt nie, du zoomst also nicht aus Versehen) und eine **einfache Ansicht fürs Handy** (Text erkennen, anmalen, radieren, entfernen – wie „Bereinigen“ in Apple Fotos), ein **Pinsel auf jeder Poster-Kachel**, **„Alle bearbeiten“ und „Alle speichern“** für eine ganze Serie und **zukünftige Staffeln** im Serien-Builder. Der **Scan der Bibliotheken ist schneller**, weil Plex, Sonarr/Radarr und der Assets-Ordner gleichzeitig gelesen werden.
 >
+> **0.13.1:** der Scan zeigt alle Quellen als eine Terminal-Zeile, und die Leiste „Bald erscheinend“ hat eine Zeitleiste, einen Knopf „Zum Anfang“ und eine Positionsanzeige.
+>
 > *0.12:* ein **Bildeditor** (Pinsel-Symbol in der Kopfzeile): Text, Logos und Schauspielernamen aus Postern entfernen – inhaltsbasiert gefüllt (LaMa), automatische Texterkennung, Auswahl per Lasso / Rechteck / Ellipse / Pinsel / Zauberstab, Zuschneiden, mehrere Bilder (auch als ZIP) auf einmal, Senden an den Poster-Builder – und er öffnet sich dort, wo du ihn brauchst: in der Suche, der Vorschau und im Poster-Builder.
 >
 > *0.11:* eine **Statistikseite**, eine **„Bald erscheinend“-Leiste**, ein **Webhook** für Sonarr/Radarr, eine **Diagnoseseite**, **Sicherung und Wiederherstellung** und mehr.

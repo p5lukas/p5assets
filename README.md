@@ -23,6 +23,8 @@ A small Docker container with a Matrix look. It compares your libraries with you
 
 > **New in 0.13:** the image editor on **one screen** (the page never scrolls, so you do not zoom by accident) and a **simple view for the phone** (detect text, paint, erase, remove – like “Clean Up” in Apple Photos), a **brush on every poster tile**, **“Edit all” and “Save all”** for a whole series, and **future seasons** in the series builder. The **library scan is faster** because Plex, Sonarr/Radarr and the assets folder are read at the same time.
 >
+> **0.13.1:** the scan shows all sources as one terminal line, and the “Coming soon” strip has a timeline, a “To the start” button and a position display.
+>
 > *0.12:* an **image editor** (brush symbol in the header): remove text, logos and actor names from posters with a content-aware fill (LaMa), automatic text detection, lasso / rectangle / ellipse / brush / magic wand selection, crop, several images (also a ZIP) at once, send to the poster builder, and it opens right where you need it: in the search results, the preview and the poster builder.
 >
 > *0.11:* a **statistics page**, a **“Coming soon” strip**, a **webhook** for Sonarr/Radarr, a **diagnosis page**, **backup and restore**, and more.

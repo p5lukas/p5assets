@@ -131,6 +131,15 @@ def browse(url: str, problems: list[str]) -> None:
                     problems.append(f"{tag} 'Coming soon' strip vanished after a language switch")
                 page.evaluate("setLang(LANG === 'en' ? 'de' : 'en')")
                 page.wait_for_timeout(1500)
+                if page.locator(".upslide").count() > 1 and not page.locator(".uptime").count():
+                    problems.append(f"{tag} 'Coming soon' strip has no timeline")
+                scan_ok = page.evaluate("(() => { const el = scanLine({ world: 'HD', phase: 'merge', folder: 'ok', cols: [{ kind: 'plex', name: 'Plex', state: 'ok', count: 1204, kids: [{ name: 'Filme', state: 'ok' }, { name: 'Serien', state: 'ok' }] }, { kind: 'sonarr', name: 'Sonarr', state: 'run', kids: [{ name: '4K', state: 'run' }, { name: 'HD', state: 'ok' }] }, { kind: 'radarr', name: 'Radarr', state: 'fail', kids: [{ name: 'Radarr', state: 'fail' }] }] }); return el.textContent; })()")
+                if os.environ.get("P5_E2E_SHOTS"):
+                    page.evaluate("(() => { const st = document.querySelector('#status'); st.hidden = false; st.replaceChildren(scanLine({ world: 'HD-Welt', phase: 'merge', folder: 'run', cols: [{ kind: 'plex', name: 'Plex', state: 'ok', count: 1204, kids: [{ name: 'Filme', state: 'ok' }, { name: 'Serien', state: 'ok' }] }, { kind: 'sonarr', name: 'Sonarr', state: 'run', kids: [{ name: '4K', state: 'run' }, { name: 'HD', state: 'ok' }] }, { kind: 'radarr', name: 'Radarr', state: 'fail', kids: [{ name: 'Radarr', state: 'fail' }] }] })); })()")
+                    page.wait_for_timeout(2500)
+                    page.screenshot(path=str(Path(os.environ["P5_E2E_SHOTS"]) / f"hero-{lang}-{vname}.png"), clip={"x": 0, "y": 60, "width": min(w, 1280), "height": 420})
+                if not all(x in scan_ok for x in ("Plex ×2", "[ OK ]", "Sonarr 4K", "[FAIL]", "Radarr")):
+                    problems.append(f"{tag} scan line looks wrong: {scan_ok}")
                 if not page.locator("#scanago").count():
                     problems.append(f"{tag} scan time missing in the header")
                 # statistics, diagnosis, logs: open, look, Esc back

@@ -200,6 +200,7 @@ const ICONS = {
   // two squares with swap arrows (replace)
   replace: [{ d: "M4 2.5h6A1.5 1.5 0 0 1 11.5 4v6A1.5 1.5 0 0 1 10 11.5H4A1.5 1.5 0 0 1 2.5 10V4A1.5 1.5 0 0 1 4 2.5z" }, { d: "M14 12.5h6a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-6a1.5 1.5 0 0 1-1.5-1.5v-6A1.5 1.5 0 0 1 14 12.5z" }, { d: "M15 6h4.5" }, { d: "M17.5 3.5L20 6l-2.5 2.5" }, { d: "M9 18H4.5" }, { d: "M6.5 15.5L4 18l2.5 2.5" }],
   download: [{ d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }, { d: "M7 10l5 5 5-5" }, { d: "M12 15V3" }],
+  first: [{ d: "M6 5v14" }, { d: "M18 6l-9 6 9 6z" }],
   undo: [{ d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" }, { d: "M3 3v5h5" }],
   build: [{ d: "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" }],
   brush: [{ d: "M18.4 2.6l-4.4 4.4-1.6-1.6a2 2 0 0 0-2.8 0L8 7l9 9 1.6-1.6a2 2 0 0 0 0-2.8L17 10l4.4-4.4a2.1 2.1 0 1 0-3-3z" }, { d: "M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7" }],
@@ -317,6 +318,7 @@ function startPolling() {
     try {
       const was = S.st.summary.running;
       S.st.summary = await api("/status");
+      if (was && !S.st.summary.running) { S.scanFade = Date.now() + 2500; setTimeout(() => { if (S.view === "dash") updateHero(); }, 2600); }
       if (S.view === "dash") { updateHero(); if (was && !S.st.summary.running) { S.dimTries = 0; await loadItems(); renderGrid(); checkAlerts(); loadUpcoming(); } }
       if (!S.st.summary.running) clearInterval(S.poll);
     } catch { /* ignore */ }
@@ -918,6 +920,19 @@ async function doScan() {
   updateHero(); startPolling();
 }
 
+/** The scan as one terminal line: `$ scan HD  Plex [ OK ] 1204 · Sonarr 4K [ .. ] · Radarr [ OK ] 812 · Ordner [ OK ]`. Only sources that are set up; names of instances only while several are being read. */
+const scanMark = st => st === "ok" ? "[ OK ]" : st === "fail" ? "[FAIL]" : "[ .. ]";
+function scanLine(src) {
+  const cell = (st, label, count) => h("span", { class: "sc " + st }, h("span", { class: "scl" }, label), " ", h("b", { class: "scm" }, scanMark(st)), count != null && st === "ok" ? h("span", { class: "scn" }, count.toLocaleString(LOCALE)) : null);
+  const cols = (src.cols || []).map(c => {
+    const kids = c.kids || [], running = kids.filter(k => k.state === "run");
+    const label = c.state === "run" && kids.length > 1 && running.length ? (running.length === 1 ? `${c.name} ${running[0].name}` : `${c.name} ×${running.length}`) : kids.length > 1 ? `${c.name} ×${kids.length}` : c.name;
+    return cell(c.state, label, c.count);
+  });
+  const merging = src.phase !== "read";
+  return h("div", { class: "scanline", role: "status" }, h("span", { class: "scp" }, "$ scan ", h("b", {}, src.world)), ...cols, cell(src.folder, T("Ordner")),
+    h("span", { class: "scmerge" + (src.phase === "done" ? " done" : "") }, merging ? (src.phase === "done" ? "[ OK ] " + T("zusammengeführt") : "> " + T("führe zusammen")) : "", merging && src.phase !== "done" ? h("u", {}, "_") : null));
+}
 function updateHero() {
   const hero = $("#hero"); if (!hero) return;
   const s = S.st.summary, c = cfg();
@@ -926,7 +941,9 @@ function updateHero() {
   // a slim line, only when there is something to say: scan running, an error, warnings
   const st = $("#status");
   if (st) {
-    const lines = [s.running ? h("div", { class: "row" }, h("span", { class: "spin" }), s.progress || T("Scanne …")) : null,
+    const src = s.sources, failed = !!src && (src.cols.some(c => c.state === "fail"));
+    const showSrc = !!src && (s.running || failed || (S.scanFade || 0) > Date.now());
+    const lines = [showSrc ? scanLine(src) : s.running ? h("div", { class: "row" }, h("span", { class: "spin" }), s.progress || T("Scanne …")) : null,
       s.error ? h("div", { class: "status bad" }, "[ !! ] " + s.error) : null, ...(s.warnings || []).map(w => h("div", { class: "status bad" }, "[ !! ] " + w))].filter(Boolean);
     st.hidden = !lines.length;
     fill(st, lines);
@@ -999,11 +1016,13 @@ function initKeys() {
     if (typing || overlay) return;
     if (e.key === "/" && S.view === "dash") { const q = $("#q"); if (q) { e.preventDefault(); q.focus(); q.select(); } }
     else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && S.view === "dash" && S.upHot && S.upStep) { e.preventDefault(); S.upStep(e.key === "ArrowRight" ? 1 : -1); }
+    else if ((e.key === "Home" || e.key === "End") && S.view === "dash" && S.upHot && S.upJump) { e.preventDefault(); S.upJump(e.key === "Home" ? "first" : "last"); }
   });
 }
 function renderUpcoming() {
   const el = $("#upnext"); if (!el) return;
-  clearInterval(S.upTimer);
+  clearInterval(S.upTimer); cancelAnimationFrame(S.upRaf);
+  if (S.upAuto === undefined) S.upAuto = lsGet("p5upAuto") !== "0";
   const list = S.upcoming || [];
   el.hidden = !list.length;
   if (!list.length) { el.replaceChildren(); return; }
@@ -1017,22 +1036,55 @@ function renderUpcoming() {
     else track.scrollBy({ left: dir * w, behavior: reduced() ? "auto" : "smooth" });
   };
   S.upStep = step;
-  const nav = (cls, label, dir, txt) => h("button", { class: "btn upnav " + cls, type: "button", "aria-label": label, onclick: () => step(dir) }, icon(txt, 18));
+  const jump = to => { elapsed = 0; track.scrollTo({ left: to === "first" ? 0 : track.scrollWidth, behavior: reduced() ? "auto" : "smooth" }); };
+  S.upJump = jump;
+  const nav = (cls, label, dir, txt) => h("button", { class: "btn upnav " + cls, type: "button", "aria-label": label, title: label, onclick: () => { elapsed = 0; step(dir); } }, icon(txt, 18));
+  const first = h("button", { class: "btn upnav up-first", type: "button", "aria-label": T("Zum Anfang"), title: T("Zum Anfang (Pos1)"), hidden: true, onclick: () => jump("first") }, icon("first", 18));
   const wrap = h("div", { class: "upwrap" }, track);
-  const navs = h("span", { class: "upnavs" }, nav("up-prev", T("Zurück"), -1, "chevl"), nav("up-next", T("Weiter"), 1, "chevr"));
+  const navs = h("span", { class: "upnavs" }, first, nav("up-prev", T("Zurück"), -1, "chevl"), nav("up-next", T("Weiter"), 1, "chevr"));
+  const pos = h("span", { class: "hint uppos", style: "margin:0" }, TP(list.length, "Ein Titel", "{0} Titel"));
+  // the timeline: it fills up to the next jump; it stops (dimmed) while the strip is paused, and a click switches the automatic movement off or on
+  const bar = h("i", {}), timeline = h("button", { class: "uptime", type: "button", "aria-pressed": String(S.upAuto), onclick: () => { S.upAuto = !S.upAuto; lsSet("p5upAuto", S.upAuto ? "1" : "0"); elapsed = 0; syncTimeline(); } }, bar, h("span", { class: "upstate" }));
+  const syncTimeline = () => {
+    timeline.classList.toggle("off", !S.upAuto); timeline.setAttribute("aria-pressed", String(S.upAuto));
+    timeline.title = S.upAuto ? T("Automatisch weiter – klicken zum Anhalten") : T("Angehalten – klicken für automatisch weiter");
+    timeline.querySelector(".upstate").textContent = S.upAuto ? (timeline.classList.contains("hold") ? "❚❚" : "") : "▶";
+    if (!S.upAuto) bar.style.width = "0";
+  };
   fill(el, h("div", { class: "uphead" }, h("b", {}, T("Bald erscheinend")), h("span", { class: "hint", style: "margin:0" }, T("Poster vorbereiten, solange der Titel noch nicht in Plex ist")),
-    h("span", { class: "spacer" }), h("span", { class: "hint", style: "margin:0" }, TP(list.length, "Ein Titel", "{0} Titel")), navs), wrap);
+    h("span", { class: "spacer" }), pos, navs), wrap, reduced() ? null : timeline);
   const fits = () => track.scrollWidth <= track.clientWidth + 4;
-  requestAnimationFrame(() => navs.hidden = fits());
+  const place = () => {                                              // “3 / 12” and the button to the start
+    const w = (track.firstElementChild ? track.firstElementChild.offsetWidth : 0) + 14, n = w > 14 ? Math.min(list.length, Math.round(track.scrollLeft / w) + 1) : 1;
+    pos.textContent = fits() ? TP(list.length, "Ein Titel", "{0} Titel") : `${n} / ${list.length}`;
+    first.hidden = fits() || track.scrollLeft <= 4; timeline.hidden = fits(); navs.hidden = fits();
+  };
+  track.addEventListener("scroll", place, { passive: true });
+  requestAnimationFrame(() => { navs.hidden = fits(); timeline.hidden = fits(); place(); });
+  let elapsed = 0, last = performance.now();
   const hold = () => { paused = true; S.upHot = true; clearTimeout(resume); };
   const free = (ms = 0) => { S.upHot = false; clearTimeout(resume); resume = setTimeout(() => { paused = false; }, ms); };
   wrap.addEventListener("mouseenter", hold); wrap.addEventListener("mouseleave", () => free());
   wrap.addEventListener("focusin", hold); wrap.addEventListener("focusout", () => free());
   wrap.addEventListener("touchstart", hold, { passive: true }); wrap.addEventListener("touchend", () => free(8000), { passive: true });
-  if (!reduced()) S.upTimer = setInterval(() => {
-    if (paused || document.hidden || S.view !== "dash" || document.querySelector(".scrim, .modalwrap") || fits() || !el.isConnected) return;
-    step(1);
-  }, 6000);
+  if (!reduced()) {
+    syncTimeline();
+    const SPAN = 7000;
+    const tick = now => {
+      if (!el.isConnected || S.view !== "dash") return;               // the strip is gone (another page): the loop ends here
+      const dt = Math.min(250, now - last); last = now;
+      const blocked = paused || document.hidden || !!document.querySelector(".scrim, .modalwrap") || fits();
+      timeline.classList.toggle("hold", S.upAuto && blocked && !fits() && !document.hidden);
+      if (S.upAuto && !blocked) {
+        elapsed += dt;
+        if (elapsed >= SPAN) { elapsed = 0; step(1); }
+      }
+      if (S.upAuto) bar.style.width = (elapsed / SPAN * 100).toFixed(1) + "%";
+      timeline.querySelector(".upstate").textContent = !S.upAuto ? "▶" : timeline.classList.contains("hold") ? "❚❚" : "";
+      S.upRaf = requestAnimationFrame(tick);
+    };
+    S.upRaf = requestAnimationFrame(tick);
+  }
 }
 
 /** Source filter in the statistic block: all / all movie / all series sources (combined, every title counted once) /

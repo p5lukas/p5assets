@@ -1455,5 +1455,13 @@
 "für Staffeln, die es noch nicht gibt – der Text zählt von selbst weiter": "for seasons that do not exist yet – the text counts on by itself",
 "{0}: lese Plex, Sonarr/Radarr und Assets-Ordner …": "{0}: reading Plex, Sonarr/Radarr and the assets folder …",
 "0.13: Staffeln im Voraus, schnellerer Scan": "0.13: seasons in advance, faster scan",
-"Im Serien-Builder legst du mit „Weitere Staffeln anlegen“ Poster für Staffeln an, die es noch nicht gibt – der Text zählt von selbst weiter. Der Scan der Bibliotheken ist schneller, weil Plex, Sonarr/Radarr und der Assets-Ordner gleichzeitig gelesen werden. Der Bildeditor passt auf eine Seite und hat am Handy eine einfache Ansicht.": "In the series builder, “Create more seasons” makes posters for seasons that do not exist yet – the text counts on by itself. The library scan is faster because Plex, Sonarr/Radarr and the assets folder are read at the same time. The image editor fits one screen and has a simple view on the phone."
+"Im Serien-Builder legst du mit „Weitere Staffeln anlegen“ Poster für Staffeln an, die es noch nicht gibt – der Text zählt von selbst weiter. Der Scan der Bibliotheken ist schneller, weil Plex, Sonarr/Radarr und der Assets-Ordner gleichzeitig gelesen werden. Der Bildeditor passt auf eine Seite und hat am Handy eine einfache Ansicht.": "In the series builder, “Create more seasons” makes posters for seasons that do not exist yet – the text counts on by itself. The library scan is faster because Plex, Sonarr/Radarr and the assets folder are read at the same time. The image editor fits one screen and has a simple view on the phone.",
+"Zum Anfang": "To the start",
+"Zum Anfang (Pos1)": "To the start (Home)",
+"Automatisch weiter – klicken zum Anhalten": "Moving on automatically – click to pause",
+"Angehalten – klicken für automatisch weiter": "Paused – click to move on automatically",
+"zusammengeführt": "merged",
+"führe zusammen": "merging",
+"Scan als Terminal-Zeile, Zeitleiste bei „Bald erscheinend“": "Scan as a terminal line, timeline for “Coming soon”",
+"Beim Scan zeigt eine Zeile alle Quellen mit Stand und Titelzahl: Plex, Sonarr, Radarr und der Assets-Ordner. Die Leiste „Bald erscheinend“ hat eine Zeitleiste bis zum nächsten Sprung, einen Knopf „Zum Anfang“ und eine Positionsanzeige.": "During the scan one line shows all sources with their state and number of titles: Plex, Sonarr, Radarr and the assets folder. The “Coming soon” strip has a timeline up to the next jump, a “To the start” button and a position display."
 }

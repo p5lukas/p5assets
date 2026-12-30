@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.1 – 2026-12-30
+
+**New – dashboard**
+- **The scan as a terminal line:** while the library scan runs, one line shows every source of the world with its state and the number of titles: `$ scan HD  Plex [ OK ] 1,204 · Sonarr 4K [ .. ] · Radarr [ OK ] 812 · folder [ OK ] > merging_`. Only sources that are set up appear; several instances show as `×2`, and the name of an instance only while it is being read. A source that fails stays as `[FAIL]` until the next scan (the details are in the logs). Calm animation, static with reduced motion.
+- **Timeline for “Coming soon”:** a thin line fills up to the next jump of the strip (7 s) and shows when it is paused (dimmed, `❚❚`); a click on it switches the automatic movement off or on (remembered). New button **“To the start”** next to the arrows, the keys `Home` / `End`, and a position display `3 / 12`.
+
+**Fixed**
+- The status line during a scan only showed the source that wrote last (“reading Sonarr, Radarr …”), although Plex was being read as well.
+
 ## 0.13.0 – 2026-12-30
 
 **New – poster builder**
