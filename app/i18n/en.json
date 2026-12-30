@@ -1463,5 +1463,8 @@
 "zusammengeführt": "merged",
 "führe zusammen": "merging",
 "Scan als Terminal-Zeile, Zeitleiste bei „Bald erscheinend“": "Scan as a terminal line, timeline for “Coming soon”",
-"Beim Scan zeigt eine Zeile alle Quellen mit Stand und Titelzahl: Plex, Sonarr, Radarr und der Assets-Ordner. Die Leiste „Bald erscheinend“ hat eine Zeitleiste bis zum nächsten Sprung, einen Knopf „Zum Anfang“ und eine Positionsanzeige.": "During the scan one line shows all sources with their state and number of titles: Plex, Sonarr, Radarr and the assets folder. The “Coming soon” strip has a timeline up to the next jump, a “To the start” button and a position display."
+"Beim Scan zeigt eine Zeile alle Quellen mit Stand und Titelzahl: Plex, Sonarr, Radarr und der Assets-Ordner. Die Leiste „Bald erscheinend“ hat eine Zeitleiste bis zum nächsten Sprung, einen Knopf „Zum Anfang“ und eine Positionsanzeige.": "During the scan one line shows all sources with their state and number of titles: Plex, Sonarr, Radarr and the assets folder. The “Coming soon” strip has a timeline up to the next jump, a “To the start” button and a position display.",
+"Scan-Anzeige mit allen Welten, kleinere Zeitleiste": "Scan line with all worlds, smaller timeline",
+"Beim Scan stehen alle Welten von Anfang an untereinander (wartend, laufend, fertig), und die Anzeige flackert nicht mehr. Die Zeitleiste bei „Bald erscheinend“ ist klein und sitzt zwischen den Pfeilen, mit Pause- und Play-Symbol.": "During the scan all worlds are listed below each other from the start (waiting, running, done), and the display no longer flickers. The timeline of “Coming soon” is small and sits between the arrows, with a pause and play symbol.",
+"wartet": "waiting"
 }

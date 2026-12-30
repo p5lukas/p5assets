@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.13.2 – 2026-12-30
+
+**Changed – dashboard**
+- **Scan line: every world at once.** All worlds appear as lines below each other from the very start: waiting `[ -- ]`, running `[ .. ]`, done `[ OK ]`. Finished lines stay until the whole scan is done, failures stay as `[FAIL]`, and with five or more worlds finished lines shrink to name and number. The worlds are still scanned one after the other.
+- **No more flicker:** the box is only rebuilt when something changed, so its animation no longer restarts with every query, and it closes softly at the end.
+- **“Coming soon” timeline:** now small (64 px, 2 px thin, no glow) and between the arrows. The pause / play symbol sits in the middle: `❚❚` while paused (also with the mouse over the strip), `▶` when switched off by hand.
+
+**Fixed**
+- The timeline (and the arrows) stayed visible although all posters fit into the strip.
+
+**Tests**
+- New unit tests for the scan plan and the state of its sources.
+
 ## 0.13.1 – 2026-12-30
 
 **New – dashboard**

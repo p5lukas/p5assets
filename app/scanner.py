@@ -126,13 +126,15 @@ def _plan(cfg: dict, world: dict, plex: Plex | None) -> dict:
         if insts:
             cols.append({"kind": kind, "name": label, "state": "run", "count": None,
                          "kids": [{"key": f"{kind}:{i['name']}", "name": i["name"], "state": "run", "count": None} for i in insts]})
-    return {"world": world["name"], "cols": cols, "folder": "run", "phase": "read"}
+    return {"world": world["name"], "state": "wait", "cols": cols, "folder": "run", "phase": "read"}
+
+
+_CUR: dict | None = None      # the world that is being read right now (its entry in STATE["sources"]["worlds"])
 
 
 def _mark(kind: str, key: str, state: str, count: int | None = None) -> None:
     """One library or instance is done (or failed); the state of its column follows from its parts."""
-    src = STATE.get("sources")
-    for col in (src or {}).get("cols", []):
+    for col in (_CUR or {}).get("cols", []):
         if col["kind"] != kind:
             continue
         for kid in col["kids"]:
@@ -338,6 +340,8 @@ async def scan() -> None:
     async with _lock:
         cfg = config.get()
         STATE.update(running=True, error=None, warnings=[], progress=["Starte Scan …"], failed={}, sources=None)
+        global _CUR
+        _CUR = None
         t0 = time.time()
         log.info("Scan started (%d world(s))", len(cfg["worlds"]))
         try:
@@ -348,28 +352,31 @@ async def scan() -> None:
             elif any(l.get("enabled") for l in cfg["libraries"]):
                 raise PlexError("Plex is not connected yet")
             all_items: list[dict] = []
+            plans = [_plan(cfg, w, plex) for w in cfg["worlds"]]       # every world is visible from the start (waiting), the line fills up as the scan goes on
+            STATE["sources"] = {"worlds": plans}
             try:
-                for world in cfg["worlds"]:
+                for world, plan in zip(cfg["worlds"], plans, strict=True):
                     STATE["progress"] = ["{0}: lese Assets-Ordner …", world["name"]]
                     STATE["progress"] = ["{0}: lese Plex, Sonarr/Radarr und Assets-Ordner …", world["name"]]
-                    STATE["sources"] = _plan(cfg, world, plex)
+                    plan["state"] = "run"
+                    _CUR = plan
 
                     async def no_plex() -> list[dict]:
                         return []
 
-                    async def read_folder(world: dict = world) -> dict:
+                    async def read_folder(world: dict = world, plan: dict = plan) -> dict:
                         idx = await asyncio.to_thread(kometa.get_index, Path(world["assets_path"]), cfg["assets"]["asset_folders"], world.get("search_depth", 3), True)
-                        STATE["sources"]["folder"] = "ok"
+                        plan["folder"] = "ok"
                         return idx
                     # the three sources do not depend on each other: the folder scan (a thread) runs while Plex and Sonarr/Radarr answer
                     index, plex_items, arr_items = await asyncio.gather(
                         read_folder(),
                         _plex_items(cfg, world, plex, warnings) if plex else no_plex(),
                         _arr_items(cfg, world, warnings))
-                    STATE["sources"]["phase"] = "merge"
+                    plan["phase"] = "merge"
                     items = _merge(plex_items, arr_items)
                     done = _finish(world, items, index, cfg["assets"]["ignore_specials"])
-                    STATE["sources"]["phase"] = "done"
+                    plan["phase"], plan["state"] = "done", "done"
                     all_items.extend(done)
                     history.record(world["id"], len(done), sum(len([s for s in i["slots"].values() if not s.get("extra")]) for i in done),
                                    sum(i["missing"] for i in done))

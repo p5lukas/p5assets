@@ -1045,15 +1045,25 @@ main.ie.simple .ie-bar{flex-wrap:nowrap;gap:8px}
 @media(max-width:700px){.scanline{font-size:12px;gap:2px 12px;padding:7px 10px}}
 @media(prefers-reduced-motion:reduce){.scanline,.sc.run .scm,.scmerge u{animation:none}}
 
-/* ---- 0.13.1: the timeline of the “Coming soon” strip ---- */
-.uptime{position:relative;display:block;width:100%;height:14px;margin:10px 0 0;padding:0;background:transparent;border:0;cursor:pointer}
-.uptime:before{content:"";position:absolute;left:0;right:0;top:5px;height:3px;border-radius:2px;background:var(--line)}
-.uptime i{position:absolute;left:0;top:5px;height:3px;border-radius:2px;background:var(--accent);box-shadow:0 0 10px var(--glow);width:0}
-.uptime i:after{content:"";position:absolute;right:-3px;top:-3px;width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--glow)}
-.uptime .upstate{position:absolute;right:0;top:-5px;font-size:10px;line-height:1;color:var(--muted);background:var(--panel);padding:0 0 0 6px}
-.uptime.hold i{opacity:.4;box-shadow:none}.uptime.hold i:after{box-shadow:none}
+/* ---- 0.13.1/0.13.2: the timeline of the “Coming soon” strip: small, between the arrows ---- */
+.uptime{position:relative;display:inline-block;width:64px;height:34px;padding:0;background:transparent;border:0;cursor:pointer;flex:none}
+.uptime[hidden]{display:none}
+.uptime:before{content:"";position:absolute;left:0;right:0;top:16px;height:2px;border-radius:1px;background:var(--line)}
+.uptime i{position:absolute;left:0;top:16px;height:2px;border-radius:1px;background:var(--accent);width:0}
+.uptime .upstate{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:10px;line-height:1;color:var(--text);background:var(--panel);padding:2px 4px;border-radius:3px;opacity:0;transition:opacity .15s}
+.uptime.hold .upstate,.uptime.off .upstate{opacity:1}
+.uptime.hold i{opacity:.4}
 .uptime.off i{display:none}
 .uptime:hover:before{background:color-mix(in srgb,var(--accent) 35%,var(--line))}
-.uptime:focus-visible{outline:1px solid var(--accent);outline-offset:3px;border-radius:4px}
+.uptime:focus-visible{outline:1px solid var(--accent);outline-offset:1px;border-radius:4px}
+@media(pointer:coarse){.uptime{height:40px}.uptime:before,.uptime i{top:19px}}
+@media(max-width:700px){.uptime{width:48px}}
 .uppos{font-variant-numeric:tabular-nums}
 .upnav.up-first[hidden]{display:none}
+/* ---- 0.13.2: all worlds, no flicker ---- */
+.scanbox{display:flex;flex-direction:column;gap:6px}
+.scanbox .scanline{animation:none}.scanbox.fresh .scanline{animation:scanin .25s ease-out}
+.scanline.wait,.scanline.done{opacity:.7}.sc.wait .scm{color:var(--muted)}
+#status{transition:opacity .35s ease,transform .35s ease}#status.out{opacity:0;transform:translateY(-4px)}
+@media(prefers-reduced-motion:reduce){#status{transition:none}}
+.upnavs{align-items:center}

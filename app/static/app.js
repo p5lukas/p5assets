@@ -922,17 +922,23 @@ async function doScan() {
 
 /** The scan as one terminal line: `$ scan HD  Plex [ OK ] 1204 · Sonarr 4K [ .. ] · Radarr [ OK ] 812 · Ordner [ OK ]`. Only sources that are set up; names of instances only while several are being read. */
 const scanMark = st => st === "ok" ? "[ OK ]" : st === "fail" ? "[FAIL]" : "[ .. ]";
-function scanLine(src) {
+function scanLine(src, compact = false) {
   const cell = (st, label, count) => h("span", { class: "sc " + st }, h("span", { class: "scl" }, label), " ", h("b", { class: "scm" }, scanMark(st)), count != null && st === "ok" ? h("span", { class: "scn" }, count.toLocaleString(LOCALE)) : null);
+  const head = h("span", { class: "scp" }, "$ scan ", h("b", {}, src.world));
+  if (src.state === "wait") return h("div", { class: "scanline wait", role: "status" }, head, h("span", { class: "sc wait" }, h("b", { class: "scm" }, "[ -- ]"), " ", h("span", { class: "scl" }, T("wartet"))));
+  const total = (src.cols || []).reduce((n, c) => n + (c.count || 0), 0), failed = (src.cols || []).some(c => c.state === "fail");
+  if (compact && src.state === "done" && !failed) return h("div", { class: "scanline done", role: "status" }, head, cell("ok", "", total));
   const cols = (src.cols || []).map(c => {
     const kids = c.kids || [], running = kids.filter(k => k.state === "run");
     const label = c.state === "run" && kids.length > 1 && running.length ? (running.length === 1 ? `${c.name} ${running[0].name}` : `${c.name} ×${running.length}`) : kids.length > 1 ? `${c.name} ×${kids.length}` : c.name;
     return cell(c.state, label, c.count);
   });
   const merging = src.phase !== "read";
-  return h("div", { class: "scanline", role: "status" }, h("span", { class: "scp" }, "$ scan ", h("b", {}, src.world)), ...cols, cell(src.folder, T("Ordner")),
+  return h("div", { class: "scanline", role: "status" }, head, ...cols, cell(src.folder, T("Ordner")),
     h("span", { class: "scmerge" + (src.phase === "done" ? " done" : "") }, merging ? (src.phase === "done" ? "[ OK ] " + T("zusammengeführt") : "> " + T("führe zusammen")) : "", merging && src.phase !== "done" ? h("u", {}, "_") : null));
 }
+/** All worlds, one line each (waiting / running / done). */
+const scanBox = (src, fresh) => h("div", { class: "scanbox" + (fresh ? " fresh" : "") }, ...src.worlds.map(w => scanLine(w, src.worlds.length >= 5)));
 function updateHero() {
   const hero = $("#hero"); if (!hero) return;
   const s = S.st.summary, c = cfg();
@@ -941,12 +947,21 @@ function updateHero() {
   // a slim line, only when there is something to say: scan running, an error, warnings
   const st = $("#status");
   if (st) {
-    const src = s.sources, failed = !!src && (src.cols.some(c => c.state === "fail"));
+    const src = s.sources, failed = !!src && src.worlds.some(w => w.cols.some(c => c.state === "fail"));
     const showSrc = !!src && (s.running || failed || (S.scanFade || 0) > Date.now());
-    const lines = [showSrc ? scanLine(src) : s.running ? h("div", { class: "row" }, h("span", { class: "spin" }), s.progress || T("Scanne …")) : null,
+    // built only when something changed: a rebuilt line would restart its animation and flicker
+    const sig = JSON.stringify([showSrc && src, s.running && !src && s.progress, s.error, s.warnings]);
+    const same = st.dataset.sig === sig && !st.hidden;
+    const had = !!st.querySelector(".scanbox");
+    if (!same) st.dataset.sig = sig;
+    const lines = same ? [] : [showSrc ? scanBox(src, !had) : s.running ? h("div", { class: "row" }, h("span", { class: "spin" }), s.progress || T("Scanne …")) : null,
       s.error ? h("div", { class: "status bad" }, "[ !! ] " + s.error) : null, ...(s.warnings || []).map(w => h("div", { class: "status bad" }, "[ !! ] " + w))].filter(Boolean);
-    st.hidden = !lines.length;
-    fill(st, lines);
+    if (!same) {
+      if (!lines.length && had && !reduced()) {                       // the result stays a moment, then the box closes softly
+        st.classList.add("out"); clearTimeout(S.scanOut);
+        S.scanOut = setTimeout(() => { st.hidden = true; st.classList.remove("out"); fill(st, []); }, 350);
+      } else { clearTimeout(S.scanOut); st.classList.remove("out"); st.hidden = !lines.length; fill(st, lines); }
+    }
   }
   const sig = JSON.stringify([S.world, S.lib, c.libraries.map(l => [l.title, l.enabled, l.world]), c.arr.map(a => [a.name, a.world])]);
   const slot = $("#srcslot");
@@ -1041,7 +1056,7 @@ function renderUpcoming() {
   const nav = (cls, label, dir, txt) => h("button", { class: "btn upnav " + cls, type: "button", "aria-label": label, title: label, onclick: () => { elapsed = 0; step(dir); } }, icon(txt, 18));
   const first = h("button", { class: "btn upnav up-first", type: "button", "aria-label": T("Zum Anfang"), title: T("Zum Anfang (Pos1)"), hidden: true, onclick: () => jump("first") }, icon("first", 18));
   const wrap = h("div", { class: "upwrap" }, track);
-  const navs = h("span", { class: "upnavs" }, first, nav("up-prev", T("Zurück"), -1, "chevl"), nav("up-next", T("Weiter"), 1, "chevr"));
+  const prevB = nav("up-prev", T("Zurück"), -1, "chevl"), nextB = nav("up-next", T("Weiter"), 1, "chevr");
   const pos = h("span", { class: "hint uppos", style: "margin:0" }, TP(list.length, "Ein Titel", "{0} Titel"));
   // the timeline: it fills up to the next jump; it stops (dimmed) while the strip is paused, and a click switches the automatic movement off or on
   const bar = h("i", {}), timeline = h("button", { class: "uptime", type: "button", "aria-pressed": String(S.upAuto), onclick: () => { S.upAuto = !S.upAuto; lsSet("p5upAuto", S.upAuto ? "1" : "0"); elapsed = 0; syncTimeline(); } }, bar, h("span", { class: "upstate" }));
@@ -1051,16 +1066,17 @@ function renderUpcoming() {
     timeline.querySelector(".upstate").textContent = S.upAuto ? (timeline.classList.contains("hold") ? "❚❚" : "") : "▶";
     if (!S.upAuto) bar.style.width = "0";
   };
+  const navs = h("span", { class: "upnavs" }, first, prevB, reduced() ? null : timeline, nextB);
   fill(el, h("div", { class: "uphead" }, h("b", {}, T("Bald erscheinend")), h("span", { class: "hint", style: "margin:0" }, T("Poster vorbereiten, solange der Titel noch nicht in Plex ist")),
-    h("span", { class: "spacer" }), pos, navs), wrap, reduced() ? null : timeline);
+    h("span", { class: "spacer" }), pos, navs), wrap);
   const fits = () => track.scrollWidth <= track.clientWidth + 4;
   const place = () => {                                              // “3 / 12” and the button to the start
     const w = (track.firstElementChild ? track.firstElementChild.offsetWidth : 0) + 14, n = w > 14 ? Math.min(list.length, Math.round(track.scrollLeft / w) + 1) : 1;
     pos.textContent = fits() ? TP(list.length, "Ein Titel", "{0} Titel") : `${n} / ${list.length}`;
-    first.hidden = fits() || track.scrollLeft <= 4; timeline.hidden = fits(); navs.hidden = fits();
+    first.hidden = fits() || track.scrollLeft <= 4; navs.hidden = fits();
   };
   track.addEventListener("scroll", place, { passive: true });
-  requestAnimationFrame(() => { navs.hidden = fits(); timeline.hidden = fits(); place(); });
+  requestAnimationFrame(() => { navs.hidden = fits(); place(); });
   let elapsed = 0, last = performance.now();
   const hold = () => { paused = true; S.upHot = true; clearTimeout(resume); };
   const free = (ms = 0) => { S.upHot = false; clearTimeout(resume); resume = setTimeout(() => { paused = false; }, ms); };
