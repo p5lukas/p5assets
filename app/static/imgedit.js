@@ -30,7 +30,7 @@ Object.assign(ICONS, {
 const IE = {
   open: false, mode: "page", root: null, docs: [], cur: -1, has: false,
   w: 0, h: 0, name: "bild", base: null, orig: null, mask: null, maskBox: null, undo: [], redo: [], view: { z: 1, x: 0, y: 0 }, fitMode: true, blocks: [], ctx: null, srcType: "png", edited: false, crop: null, status: "",
-  tool: "rect", sub: false, size: 40, color: "#000000", grow: +(lsGet("p5ieGrow") || 8), snap: lsGet("p5ieSnap") !== "0", tab: "tool", sheetMin: false, sideHidden: lsGet("p5ieSide") === "0", sec: (() => { try { return JSON.parse(lsGet("p5ieSec") || "{}"); } catch { return {}; } })(), perf: 1, guides: null, edgeCache: null, grain: lsGet("p5ieGrain") !== "0", anim: lsGet("p5ieAnim") || "dissolve",
+  tool: "rect", sub: false, size: 40, color: "#000000", grow: +(lsGet("p5ieGrow") || 8), snap: lsGet("p5ieSnap") !== "0", tab: "tool", padM: lsGet("p5iePadM") != null ? +lsGet("p5iePadM") : 10, sheetMin: false, sideHidden: lsGet("p5ieSide") === "0", sec: (() => { try { return JSON.parse(lsGet("p5ieSec") || "{}"); } catch { return {}; } })(), perf: 1, guides: null, edgeCache: null, grain: lsGet("p5ieGrain") !== "0", anim: lsGet("p5ieAnim") || "dissolve",
   tol: +(lsGet("p5ieTol") || 28), pad: +(lsGet("p5iePad") || 0), contig: lsGet("p5ieContig") !== "0", ratio: lsGet("p5ieRatio") || "2:3", outW: +(lsGet("p5ieOutW") || 0),
   engines: null, busy: null, dl: {}, cmp: false, cmpX: 0.5, shape: null, cursor: null, reveal: null, fx: null, space: false, fmt: "png", quality: 90, hover: -1,
   cv: null, ptrs: new Map(), gesture: null, drag: null, raf: 0, ro: null, batchOpt: { crop: true, text: true, sel: false },
@@ -216,16 +216,18 @@ async function ieLoadFiles(files, ctx) {
 }
 /** ZIP files and folders: the server unpacks them (the same import as "Upload a set") and tells which title and tile a file name belongs to. */
 async function ieImport(files) {
-  IE.busy = { stage: "import", progress: 0.1, eta: null, id: null, cancel: false }; ieRefresh();
+  IE.busy = { stage: "import", progress: 0.1, eta: null, id: null, cancel: false, ctrl: new AbortController() }; ieRefresh();
+  const sig = { signal: IE.busy.ctrl.signal };
   try {
     const fd = new FormData(); fd.append("world", S.world);
     files.forEach(f => fd.append("files", f, f.webkitRelativePath || f.name));
-    const res = await api("/import", { method: "POST", body: fd });
+    const res = await api("/import", { method: "POST", body: fd, ...sig });
     res.errors.forEach(e => toast(e, "bad"));
     const ents = res.entries.filter(e => e.kind !== "ignore").sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     let n = 0;
     for (const e of ents) {
-      const r = await fetch(`/api/import/${res.session}/${e.id}`, { headers: { "X-Requested-With": "p5assets" } });
+      if (IE.busy.cancel) break;
+      const r = await fetch(`/api/import/${res.session}/${e.id}`, { headers: { "X-Requested-With": "p5assets" }, ...sig });
       if (!r.ok) continue;
       const name = (e.name || "bild").split("/").pop();
       IE.busy.progress = 0.1 + 0.9 * (n + 1) / ents.length; ieHud();
@@ -233,7 +235,7 @@ async function ieImport(files) {
     }
     api("/import/" + res.session, { method: "DELETE" }).catch(() => {});
     if (n) toast(TP(n, "Ein Bild geladen", "{0} Bilder geladen"), "ok"); else toast(T("Keine Bilder gefunden"), "bad");
-  } catch (e) { toast(e.message, "bad"); } finally { IE.busy = null; ieRefresh(); ieRender(); }
+  } catch (e) { if (ieIsAbort(e)) toast(T("Abgebrochen")); else toast(e.message, "bad"); } finally { IE.busy = null; ieRefresh(); ieRender(); }
 }
 function iePick() { pickFiles(f => ieLoadFiles(f.map(x => x.file)), true); }
 function iePickFolder() { pickFiles(f => ieLoadFiles(f.map(x => x.file)), true, true); }
@@ -651,8 +653,8 @@ function ieWand(ix, iy, sub) {
 }
 
 /** The corners of a text block, grown evenly by the "text frame" slider (a share of the lettering height, so small and large lettering grow alike). */
-/** On a phone there is no slider for the text frames: they are a little more generous by default (dots over letters, playful fonts). */
-const iePadNow = () => ieSimple() ? Math.max(IE.pad, 10) : IE.pad;
+/** The phone has its own setting for the text frames (a little more generous by default: dots over letters, playful fonts). */
+const iePadNow = () => ieSimple() ? IE.padM : IE.pad;
 function ieBlockPts(b) {
   const pad = iePadNow();
   if (!pad) return b.pts;
@@ -726,7 +728,8 @@ async function ieRunRemove(o = {}) {
   if (!b) { if (!o.silent) toast(T("Markiere zuerst, was entfernt werden soll."), "bad"); return false; }
   const grow = o.grow != null ? o.grow : IE.grow, bw = b.x1 - b.x0, bh = b.y1 - b.y0, m = Math.round(Math.min(500, Math.max(160, Math.max(bw, bh) * 0.5)) + grow);
   const x0 = Math.max(0, b.x0 - m), y0 = Math.max(0, b.y0 - m), x1 = Math.min(IE.w, b.x1 + m), y1 = Math.min(IE.h, b.y1 + m), w = x1 - x0, hh = y1 - y0;
-  IE.busy = { stage: "upload", progress: 0, eta: null, id: null, cancel: false, batch: o.batch || null }; IE.reveal = null;
+  IE.busy = { stage: "upload", progress: 0, eta: null, id: null, cancel: false, ctrl: new AbortController(), batch: o.batch || null }; IE.reveal = null;
+  const sig = { signal: IE.busy.ctrl.signal };
   IE.fx = iefxStart(IE.base, eff, b); ieRefresh(); ieRender();
   const t0 = performance.now();
   try {
@@ -734,17 +737,17 @@ async function ieRunRemove(o = {}) {
     fd.append("image", await ieBlob(ieGrab(IE.base, x0, y0, w, hh)), "image.png");
     fd.append("mask", await ieMaskPng(eff, x0, y0, w, hh), "mask.png");
     fd.append("engine", "lama"); fd.append("grow", String(grow)); fd.append("grain", IE.grain ? "true" : "false");
-    let job = await api("/imgedit/inpaint", { method: "POST", body: fd });
+    let job = await api("/imgedit/inpaint", { method: "POST", body: fd, ...sig });
     IE.busy.id = job.id;
     while (job.state === "queued" || job.state === "running") {
       Object.assign(IE.busy, { stage: job.stage, progress: job.progress, eta: job.eta, queued: job.state === "queued" }); ieHud();
       await ieWait(220);
-      if (IE.busy.cancel) { api(`/imgedit/job/${job.id}/cancel`, { method: "POST" }).catch(() => {}); throw new Error("cancel"); }
-      job = await api(`/imgedit/job/${job.id}`);
+      if (IE.busy.cancel) throw new Error("cancel");
+      job = await api(`/imgedit/job/${job.id}`, sig);
     }
     if (job.state !== "done") throw new Error(job.error || T("Abgebrochen"));
     IE.busy.stage = "done"; IE.busy.progress = 1; ieHud();
-    const r = await fetch(`/api/imgedit/job/${job.id}/result`, { headers: { "X-Requested-With": "p5assets" } });
+    const r = await fetch(`/api/imgedit/job/${job.id}/result`, { headers: { "X-Requested-With": "p5assets" }, ...sig });
     if (!r.ok) throw new Error(T("Fehler {0}", r.status));
     const bmp = await createImageBitmap(await r.blob());
     const before = ieGrab(IE.base, x0, y0, w, hh), c = IE.base.getContext("2d");
@@ -756,7 +759,7 @@ async function ieRunRemove(o = {}) {
     if (!o.silent) toast(T("Entfernt ✓ ({0} s)", ((performance.now() - t0) / 1000).toFixed(1)), "ok", { label: T("Rückgängig"), fn: async () => { ieUndo(); } });
     return true;
   } catch (err) {
-    if (err.message !== "cancel") { if (!o.silent) toast(err.message, "bad"); else throw err; } else { if (!o.silent) toast(T("Abgebrochen")); else throw err; }
+    if (!ieIsAbort(err)) { if (!o.silent) toast(err.message, "bad"); else throw err; } else { if (!o.silent) toast(T("Abgebrochen")); else throw new Error("cancel"); }
     return false;
   } finally { IE.busy = null; if (!IE.reveal) IE.fx = null; ieRefresh(); ieRender(); }
 }
@@ -775,15 +778,15 @@ async function ieRunDetect(o = {}) {
   if (IE.busy || !IE.has) return 0;
   const k = Math.min(1, 1536 / Math.max(IE.w, IE.h)), c = ieCanvas(IE.w * k, IE.h * k);
   c.getContext("2d").drawImage(IE.base, 0, 0, c.width, c.height);
-  IE.busy = { stage: "detect", progress: 0.3, eta: null, id: null, cancel: false, batch: o.batch || null }; ieRefresh(); ieRender();
+  IE.busy = { stage: "detect", progress: 0.3, eta: null, id: null, cancel: false, ctrl: new AbortController(), batch: o.batch || null }; ieRefresh(); ieRender();
   try {
     const fd = new FormData(); fd.append("image", await ieBlob(c, "image/jpeg", 0.92), "image.jpg");
-    const d = await api("/imgedit/detect", { method: "POST", body: fd });
+    const d = await api("/imgedit/detect", { method: "POST", body: fd, signal: IE.busy.ctrl.signal });
     if (ieHasSel() || IE.blocks.length) ieSelPush();
     IE.blocks = d.boxes.map(q => ({ pts: q.map(p => [p[0] * IE.w, p[1] * IE.h]), on: true }));
     if (!o.silent) toast(d.boxes.length ? TP(d.boxes.length, "{0} Textstelle markiert – tippe auf eine, um sie abzuwählen.", "{0} Textstellen markiert – tippe auf eine, um sie abzuwählen.") : T("Kein Text gefunden."), d.boxes.length ? "ok" : "");
     return d.boxes.length;
-  } catch (e) { if (!o.silent) toast(e.message, "bad"); else throw e; return 0; } finally { IE.busy = null; ieRefresh(); ieRender(); }
+  } catch (e) { if (ieIsAbort(e)) { if (!o.silent) toast(T("Abgebrochen")); else throw new Error("cancel"); } else if (!o.silent) toast(e.message, "bad"); else throw e; return 0; } finally { IE.busy = null; ieRefresh(); ieRender(); }
 }
 
 /* --------------------------------------------------------- batch (stack) --- */
@@ -940,6 +943,7 @@ async function ieSaveAll() {
   let ok = 0;
   try {
     for (const d of todo) {
+      if (IE.busy.cancel) break;
       IE.busy.batch.i = ok + 1; IE.busy.progress = ok / todo.length; ieHud();
       const jpg = d.srcType === "jpeg";
       await d.ctx.onSave(await ieFlat(d.base, jpg ? "jpg" : "png"), `${d.name}.${jpg ? "jpg" : "png"}`, true);
@@ -1098,7 +1102,10 @@ function ieSimpleSide(off) {
   const size = IE.sizeOpen && IE.tool === "mbrush" ? h("label", { class: "ie-ssize" }, h("span", {}, T("Pinselgröße")),
     h("input", { type: "range", min: 4, max: Math.max(60, Math.round(Math.max(IE.w, IE.h) / 6)), value: IE.size, disabled: off, "aria-label": T("Pinselgröße"), oninput: e => { IE.size = +e.target.value; ieRender(); } })) : null;
   const model = needModel ? h("button", { class: "btn primary ie-go", disabled: !!IE.dl.lama, onclick: () => { ieDownload("lama"); if (det && !det.ready) ieDownload("detect"); } }, icon("download", 16), IE.dl.lama ? T("Lade …") : T("Modell laden (einmalig, ca. 200 MB)")) : null;
-  return [IE.hud, model, size, h("div", { class: "ie-sbar" },
+  const pad = IE.blocks.length ? h("label", { class: "ie-ssize" }, h("span", {}, T("Textrahmen {0} %", IE.padM)),
+    h("input", { type: "range", min: -30, max: 60, value: IE.padM, disabled: off, "aria-label": T("Textrahmen größer/kleiner"), oninput: e => { IE.padM = +e.target.value; lsSet("p5iePadM", IE.padM); e.target.previousSibling.textContent = T("Textrahmen {0} %", IE.padM); ieRender(); } }),
+    h("button", { class: "btn sm breset" + (IE.padM === 10 ? " dim" : ""), type: "button", disabled: off || IE.padM === 10, onclick: () => { IE.padM = 10; lsSet("p5iePadM", 10); ieRefresh(); ieRender(); } }, T("Standard"))) : null;
+  return [IE.hud, model, pad, size, h("div", { class: "ie-sbar" },
     sb("search", T("Text"), () => { if (det && det.ready) ieRunDetect(); else toast(T("Die Texterkennung ist noch nicht geladen – am Computer oder Tablet unter „Modelle“ laden."), "bad"); }, { disabled: off }),
     sb("mbrush", T("Anmalen"), pick(false), { on: paint }),
     sb("eraser", T("Radierer"), pick(true), { on: eraser }),
@@ -1106,7 +1113,14 @@ function ieSimpleSide(off) {
       : h("button", { class: "ie-sbtn ie-sgo", type: "button", disabled: off || !hasSel || needModel, onclick: () => ieRunRemove(), "aria-label": T("Entfernen") }, icon("wand", 24), h("span", {}, T("Entfernen"))))];
 }
 function ieToggleSide() { IE.sideHidden = !IE.sideHidden; lsSet("p5ieSide", IE.sideHidden ? "0" : "1"); ieRefresh(); setTimeout(() => { ieSize(); if (IE.fitMode) ieFit(); ieRender(); }, 30); }
-function ieCancel() { if (IE.busy) { IE.busy.cancel = true; if (IE.batchRun) IE.batchRun.cancel = true; } }
+/** Cancelling really stops the work: the flag is read by the loops, and the running request is aborted, so the editor is free at once even if the server does not answer. */
+function ieCancel() {
+  if (!IE.busy) return;
+  IE.busy.cancel = true; if (IE.batchRun) IE.batchRun.cancel = true;
+  if (IE.busy.id) api(`/imgedit/job/${IE.busy.id}/cancel`, { method: "POST" }).catch(() => {});
+  try { IE.busy.ctrl && IE.busy.ctrl.abort(); } catch { /* already finished */ }
+}
+const ieIsAbort = e => e && (e.name === "AbortError" || e.message === "cancel");
 function ieSec(name, title, kids) {
   return h("details", { class: "ie-sec", open: IE.sec[name] !== false, ontoggle: e => { IE.sec[name] = e.target.open; lsSet("p5ieSec", JSON.stringify(IE.sec)); } }, h("summary", { class: "ie-h" }, title), h("div", { class: "ie-secb" }, ...kids));
 }

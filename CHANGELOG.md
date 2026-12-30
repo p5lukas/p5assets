@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.8 – 2027-01-10
+
+**Fixed – image editor**
+- **Cancel really cancels:** the button only set a flag that was read between two requests. Now it aborts the running request (text detection, upload, ZIP import) and tells the server, so the editor is free at once, even if the server does not answer. “Save all” and the batch stop after the current picture.
+
+**New – image editor on the phone**
+- **Text frame slider:** after the text detection a slider “Text frame … %” (−30 … +60 %, default +10 %, remembered, with a “Default” button) makes the frames around the lettering larger or smaller – for dots over letters or generous frames.
+
 ## 0.12.7 – 2027-01-08
 
 **Fixed – image editor on the phone**

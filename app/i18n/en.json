@@ -1439,5 +1439,8 @@
 "Tippe auf ein Textfeld, um es abzuwählen. Male, um mehr zu markieren.": "Tap a text field to deselect it. Paint to mark more.",
 "Male über das, was weg soll, oder tippe auf „Text“.": "Paint over what should go, or tap “Text”.",
 "Am Handy bearbeitest du die Bilder einzeln – mit ‹ › wechselst du. Für den ganzen Stapel nimm Tablet oder Computer.": "On the phone you edit the pictures one by one – switch with ‹ ›. For the whole stack use a tablet or computer.",
-"Die Texterkennung ist noch nicht geladen – am Computer oder Tablet unter „Modelle“ laden.": "Text detection is not loaded yet – load it under “Models” on a computer or tablet."
+"Die Texterkennung ist noch nicht geladen – am Computer oder Tablet unter „Modelle“ laden.": "Text detection is not loaded yet – load it under “Models” on a computer or tablet.",
+"Abbrechen wirkt, Textrahmen am Handy": "Cancel works, text frames on the phone",
+"„Abbrechen“ stoppt im Bildeditor jetzt wirklich die laufende Anfrage, auch wenn der Server nicht antwortet. Am Handy gibt es nach der Texterkennung einen Regler, der die Rahmen um den Text größer oder kleiner macht.": "In the image editor “Cancel” now really stops the running request, even if the server does not answer. On the phone there is a slider after text detection that makes the frames around the text larger or smaller.",
+"Textrahmen {0} %": "Text frame {0} %"
 }

@@ -173,6 +173,13 @@ def browse(url: str, problems: list[str]) -> None:
                     page.mouse.click(tx, ty)
                     if page.evaluate("IE.blocks[0].on") is not True:
                         problems.append(f"{tag} editor: a second tap did not select the text block again")
+                    if not page.locator(".ie-ssize input[type=range]").count():
+                        problems.append(f"{tag} editor: no text frame slider on the phone after detection")
+                    page.evaluate("IE.padM = 40; ieRender()")
+                    grown = page.evaluate("(() => { const q = ieBlockPts(IE.blocks[0]); return q[0][0]; })()")
+                    page.evaluate("IE.padM = 10")
+                    if not grown < 50:
+                        problems.append(f"{tag} editor: the phone text frame slider did not grow the box ({grown})")
                     page.evaluate("IE.blocks = []; IE.maskBox = null; ieRefresh()")
                 if page.evaluate("document.documentElement.scrollHeight - innerHeight") > 2:
                     problems.append(f"{tag} editor: the page scrolls ({page.evaluate('document.documentElement.scrollHeight - innerHeight')} px too tall)")
@@ -237,6 +244,9 @@ def browse(url: str, problems: list[str]) -> None:
                 if not (grown[0] < 50 and grown[1] < 50):
                     problems.append(f"{tag} editor: text frame slider did not grow the box ({grown})")
                 page.evaluate("IE.pad = 0")
+                aborted = page.evaluate("(() => { IE.busy = { stage: 'detect', progress: 0.3, cancel: false, ctrl: new AbortController() }; const sg = IE.busy.ctrl.signal; ieCancel(); const r = [IE.busy.cancel, sg.aborted]; IE.busy = null; return r; })()")
+                if aborted != [True, True]:
+                    problems.append(f"{tag} editor: cancel does not stop the running request ({aborted})")
                 page.evaluate("IE.blocks = []; ieRefresh()")
                 page.evaluate("IE.tool = 'paint'; IE.edited = true; ieRefresh()")
                 page.evaluate("IE.cmp = true; ieRender(); IE.cmp = false; ieRender()")
